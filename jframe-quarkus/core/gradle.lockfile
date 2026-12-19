@@ -2,8 +2,8 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :jframe-quarkus-core:dependencies --write-locks
-ch.qos.logback:logback-classic:1.6.8=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-ch.qos.logback:logback-core:1.6.8=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+ch.qos.logback:logback-classic:1.6.10=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+ch.qos.logback:logback-core:1.6.10=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.aayushatharva.brotli4j:brotli4j:1.24.0=compileClasspath,mainPmdAuxClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.aayushatharva.brotli4j:service:1.24.0=compileClasspath,mainPmdAuxClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.ethlo.time:itu:1.17.0=testPmdAuxClasspath,testRuntimeClasspath
@@ -134,8 +134,8 @@ jakarta.validation:jakarta.validation-api:3.1.1=compileClasspath,mainPmdAuxClass
 jakarta.ws.rs:jakarta.ws.rs-api:4.0.0=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 jakarta.xml.bind:jakarta.xml.bind-api:3.0.1=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 jaxen:jaxen:2.0.6=spotbugs
-net.bytebuddy:byte-buddy-agent:1.17.7=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-net.bytebuddy:byte-buddy:1.17.7=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+net.bytebuddy:byte-buddy-agent:1.18.17=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+net.bytebuddy:byte-buddy:1.18.17=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 net.sf.saxon:Saxon-HE:12.10=pmd,spotbugs
 net.sf.saxon:Saxon-HE:13.1=checkstyle
 net.sourceforge.pmd:pmd-ant:7.29.0=pmd
@@ -187,9 +187,8 @@ org.junit.platform:junit-platform-commons:6.1.3=testCompileClasspath,testPmdAuxC
 org.junit.platform:junit-platform-engine:6.1.3=testPmdAuxClasspath,testRuntimeClasspath
 org.junit.platform:junit-platform-launcher:6.1.3=testRuntimeClasspath
 org.junit:junit-bom:6.1.3=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-org.mockito:mockito-core:5.24.0=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-org.mockito:mockito-junit-jupiter:5.24.0=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-org.objenesis:objenesis:3.3=testPmdAuxClasspath,testRuntimeClasspath
+org.mockito:mockito-core:5.25.0=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+org.mockito:mockito-junit-jupiter:5.25.0=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 org.opentest4j:opentest4j:1.3.0=testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 org.ow2.asm:asm-analysis:9.11=spotbugs
 org.ow2.asm:asm-commons:9.11=spotbugs
@@ -213,8 +212,8 @@ org.wildfly.common:wildfly-common:2.0.1=compileClasspath,mainPmdAuxClasspath,tes
 org.xmlresolver:xmlresolver:5.3.3=pmd,spotbugs
 org.xmlresolver:xmlresolver:6.1.0=checkstyle
 org.yaml:snakeyaml:2.5=compileClasspath,mainPmdAuxClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-tools.jackson.core:jackson-core:3.3.0=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-tools.jackson.core:jackson-databind:3.3.0=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
-tools.jackson.dataformat:jackson-dataformat-yaml:3.3.0=testPmdAuxClasspath,testRuntimeClasspath
-tools.jackson:jackson-bom:3.3.0=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+tools.jackson.core:jackson-core:3.3.1=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+tools.jackson.core:jackson-databind:3.3.1=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+tools.jackson.dataformat:jackson-dataformat-yaml:3.3.1=testPmdAuxClasspath,testRuntimeClasspath
+tools.jackson:jackson-bom:3.3.1=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 empty=spotbugsPlugins
