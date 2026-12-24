@@ -264,6 +264,7 @@ public abstract class AbstractSearchMetaData {
      * @param column     database column name
      * @param searchType search type for this field
      * @param sortable   whether the field is sortable
+     * @throws IllegalArgumentException when the type is CUSTOM and the field has no filter
      */
     protected void addField(
         final String field,
@@ -353,6 +354,7 @@ public abstract class AbstractSearchMetaData {
      * @param searchType     search type for this field
      * @param sortable       whether the field is sortable
      * @param isCustomSearch whether to skip factory-based search (custom search logic)
+     * @throws IllegalArgumentException when the type is CUSTOM and the field has no filter
      */
     protected void addField(
         final String field,
@@ -360,6 +362,11 @@ public abstract class AbstractSearchMetaData {
         final SearchType searchType,
         final boolean sortable,
         final boolean isCustomSearch) {
+        if (searchType == SearchType.CUSTOM && !searchFilters.containsKey(field)) {
+            throw new IllegalArgumentException(
+                "Field '" + field + "' is CUSTOM but has no filter; use addField(field, column, SearchFilter, sortable)"
+            );
+        }
         if (!isCustomSearch) {
             searchTypes.put(field, searchType);
         }

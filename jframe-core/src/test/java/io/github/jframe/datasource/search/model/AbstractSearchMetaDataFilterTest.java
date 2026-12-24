@@ -28,16 +28,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.arrayContaining;
 import static org.hamcrest.Matchers.arrayContainingInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.lenient;
@@ -161,6 +165,38 @@ class AbstractSearchMetaDataFilterTest extends UnitTest {
 
         // Then: It is silently ignored
         assertThat(criteria, hasSize(0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        booleans = {
+            true,
+            false
+        }
+    )
+    @DisplayName("Should reject registration when search type is custom but no filter is given")
+    void shouldRejectRegistrationWhenSearchTypeIsCustomButNoFilterIsGiven(final boolean isCustomSearch) {
+        // Given: Metadata without the field
+        final TestMetaData metaData = aMetaData();
+
+        // When: Registering a custom field without a filter
+        final IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> metaData.addField("tag", "tag", SearchType.CUSTOM, true)
+        );
+        final IllegalArgumentException coreException = assertThrows(
+            IllegalArgumentException.class,
+            () -> metaData.addField("tag", List.of("tag"), SearchType.CUSTOM, true, isCustomSearch)
+        );
+
+        // Then: The message points to the overload that takes a filter
+        assertThat(exception.getMessage(), containsString("addField(field, column, SearchFilter, sortable)"));
+        assertThat(coreException.getMessage(), is(equalTo(exception.getMessage())));
+
+        // And: Nothing is registered
+        assertThat(metaData.getSearchTypes(), not(hasKey("tag")));
+        assertThat(metaData.getSearchableFields(), not(hasItem("tag")));
+        assertThat(metaData.getSortableFields(), not(hasItem("tag")));
     }
 
     @Test
