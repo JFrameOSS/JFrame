@@ -25,6 +25,7 @@ import io.opentelemetry.sdk.trace.export.SpanExporter;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -48,6 +49,7 @@ import static io.github.jframe.util.constants.Constants.Headers.REQ_ID_HEADER;
 import static io.github.jframe.util.constants.Constants.Headers.TX_ID_HEADER;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -298,22 +300,11 @@ class HttpFilterTest extends UnitTest {
     @SuppressWarnings("try")
     void shouldSendClientSpanAsParentOfCall() throws IOException {
         // Given: A filter that exports real spans
-        when(spanExporter.export(anyCollection())).thenReturn(CompletableResultCode.ofSuccess());
-        final OpenTelemetry openTelemetry = OpenTelemetrySdk.builder()
-            .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spanExporter)).build())
-            .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
-            .build();
-        final HttpFilter filter = new HttpFilter(
-            Optional.of(new SpanManager(openTelemetry.getTracer("test"), openTelemetry)),
-            passwordMasker
-        );
-        setFieldValue(filter, "responseLength", RESPONSE_LENGTH);
+        final HttpFilter filter = aFilterWith(anExportingOpenTelemetry());
         final ClientHttpRequest request = aMockedClientHttpRequest();
         when(execution.execute(any(), any())).thenReturn(clientHttpResponse);
         setupSuccessfulResponse();
-        final Span callerSpan = Span.wrap(
-            SpanContext.create(TEST_TRACE_ID, TEST_SPAN_ID, TraceFlags.getSampled(), TraceState.getDefault())
-        );
+        final Span callerSpan = aCallerSpan();
 
         // When: Intercepting a call within an active trace
         try (Scope scope = callerSpan.makeCurrent()) {
@@ -325,6 +316,106 @@ class HttpFilterTest extends UnitTest {
         final SpanData clientSpan = exportedSpans.getValue().iterator().next();
         assertThat(clientSpan.getParentSpanId(), is(TEST_SPAN_ID));
         assertThat(request.getHeaders().get("traceparent"), is(List.of("00-" + TEST_TRACE_ID + "-" + clientSpan.getSpanId() + "-01")));
+    }
+
+    @Test
+    @DisplayName("Should have the client span current while the call executes")
+    @SuppressWarnings("try")
+    void shouldHaveClientSpanCurrentWhileCallExecutes() throws IOException {
+        // Given: A call that starts a span of its own
+        final OpenTelemetry openTelemetry = anExportingOpenTelemetry();
+        final ClientHttpRequest request = aMockedClientHttpRequest();
+        setupSuccessfulResponse();
+        when(execution.execute(any(), any())).thenAnswer(invocation -> {
+            openTelemetry.getTracer("test").spanBuilder("inner").startSpan().end();
+            return clientHttpResponse;
+        });
+
+        // When: Intercepting the call within an active trace
+        final Span afterwards;
+        final Span callerSpan = aCallerSpan();
+        try (Scope scope = callerSpan.makeCurrent()) {
+            aFilterWith(openTelemetry).getRequestInterceptor(SERVICE_NAME_VALUE).intercept(request, aRequestBody(), execution);
+            afterwards = Span.current();
+        }
+
+        // Then: The inner span is a child of the client span
+        verify(spanExporter, times(2)).export(exportedSpans.capture());
+        final SpanData innerSpan = exportedSpans.getAllValues().getFirst().iterator().next();
+        final SpanData clientSpan = exportedSpans.getAllValues().getLast().iterator().next();
+        assertThat(innerSpan.getName(), is("inner"));
+        assertThat(innerSpan.getParentSpanId(), is(clientSpan.getSpanId()));
+
+        // And: The caller's span is current again
+        assertThat(afterwards, is(sameInstance(callerSpan)));
+    }
+
+    @Test
+    @DisplayName("Should restore the caller's context when the call fails")
+    @SuppressWarnings("try")
+    void shouldRestoreCallerContextWhenCallFails() throws IOException {
+        // Given: A call that fails
+        final HttpFilter filter = aFilterWith(anExportingOpenTelemetry());
+        final ClientHttpRequest request = aMockedClientHttpRequest();
+        final Span callerSpan = aCallerSpan();
+        final List<Span> duringCall = new ArrayList<>();
+        when(execution.execute(any(), any())).thenAnswer(invocation -> {
+            duringCall.add(Span.current());
+            throw new IOException("Network error");
+        });
+
+        try (Scope scope = callerSpan.makeCurrent()) {
+            // When: Intercepting the call within an active trace
+            assertThrows(
+                IOException.class,
+                () -> filter.getRequestInterceptor(SERVICE_NAME_VALUE).intercept(request, aRequestBody(), execution)
+            );
+
+            // Then: Another span was current during the call, and the caller's span is current again
+            assertThat(duringCall, contains(not(sameInstance(callerSpan))));
+            assertThat(Span.current(), is(sameInstance(callerSpan)));
+        }
+    }
+
+    @Test
+    @DisplayName("Should keep secrets in the URL out of the debug log")
+    void shouldMaskUrlSecretsWhenLoggingRequest() throws IOException {
+        // Given: A URL with user info, a token and a harmless parameter
+        final ClientHttpRequest request = aMockedClientHttpRequest();
+        when(request.getURI()).thenReturn(URI.create("https://jane:hunter2@example.com/api?token=abc%26def&page=2"));
+        when(execution.execute(any(), any())).thenReturn(clientHttpResponse);
+        setupSuccessfulResponse();
+        final ListAppender<ILoggingEvent> appender = captureHttpLogger(Level.DEBUG);
+
+        // When: Intercepting the request
+        httpFilter.getRequestInterceptor(SERVICE_NAME_VALUE).intercept(request, aRequestBody(), execution);
+
+        // Then: Only the harmless parts of the URL are logged
+        assertThat(
+            appender.list.getFirst().getFormattedMessage(),
+            containsString("Request: GET https://example.com/api?token=***&page=2\n")
+        );
+    }
+
+    private HttpFilter aFilterWith(final OpenTelemetry openTelemetry) {
+        final HttpFilter filter = new HttpFilter(
+            Optional.of(new SpanManager(openTelemetry.getTracer("test"), openTelemetry, passwordMasker)),
+            passwordMasker
+        );
+        setFieldValue(filter, "responseLength", RESPONSE_LENGTH);
+        return filter;
+    }
+
+    private OpenTelemetry anExportingOpenTelemetry() {
+        when(spanExporter.export(anyCollection())).thenReturn(CompletableResultCode.ofSuccess());
+        return OpenTelemetrySdk.builder()
+            .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spanExporter)).build())
+            .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
+            .build();
+    }
+
+    private static Span aCallerSpan() {
+        return Span.wrap(SpanContext.create(TEST_TRACE_ID, TEST_SPAN_ID, TraceFlags.getSampled(), TraceState.getDefault()));
     }
 
     private ListAppender<ILoggingEvent> captureHttpLogger(final Level level) {

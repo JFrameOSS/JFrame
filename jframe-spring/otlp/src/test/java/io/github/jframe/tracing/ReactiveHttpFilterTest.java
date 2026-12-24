@@ -19,6 +19,7 @@ import io.opentelemetry.api.trace.TraceFlags;
 import io.opentelemetry.api.trace.TraceState;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.common.CompletableResultCode;
@@ -27,11 +28,13 @@ import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
 import reactor.core.Disposable;
+import reactor.core.publisher.Mono;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.URI;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -45,13 +48,23 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 
@@ -60,6 +73,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.REQUEST_ID;
+import static io.github.jframe.logging.ecs.EcsFieldNames.SPAN_EXT_REQUEST_QUERY;
 import static io.github.jframe.logging.ecs.EcsFieldNames.SPAN_EXT_RESPONSE_STATUS_CODE;
 import static io.github.jframe.logging.ecs.EcsFieldNames.SPAN_PEER_SERVICE;
 import static io.github.jframe.logging.ecs.EcsFieldNames.TX_ID;
@@ -72,6 +86,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -94,6 +109,7 @@ class ReactiveHttpFilterTest extends UnitTest {
     private static final String HOST = "127.0.0.1";
     private static final String BODY = "{\"password\":\"secret123\",\"filler\":\"0123456789\"}";
     private static final int LOGGED_LENGTH = 35;
+    private static final int LARGE_BODY_SIZE = 300 * 1024;
 
     private final List<Headers> receivedHeaders = new CopyOnWriteArrayList<>();
     private final Logger httpLogger = (Logger) LoggerFactory.getLogger(HttpLogger.class);
@@ -363,7 +379,7 @@ class ReactiveHttpFilterTest extends UnitTest {
 
     private SpanManager aSpanManager() {
         final OpenTelemetry openTelemetry = aRecordingOpenTelemetry();
-        return spy(new SpanManager(openTelemetry.getTracer("test"), openTelemetry));
+        return spy(new SpanManager(openTelemetry.getTracer("test"), openTelemetry, passwordMasker));
     }
 
     private ReactiveHttpFilter aFilterWith(final SpanManager manager) {
@@ -428,5 +444,182 @@ class ReactiveHttpFilterTest extends UnitTest {
             exchange.sendResponseHeaders(200, BODY.length());
             exchange.getResponseBody().write(BODY.getBytes());
         }
+    }
+
+    @ParameterizedTest(name = "chunks={0}")
+    @ValueSource(
+        ints = {
+            1,
+            30
+        }
+    )
+    @DisplayName("Should stream a body over the codec limit to the caller")
+    void shouldStreamBodyOverCodecLimit(final int chunks) {
+        withFilter(true, filter -> {
+            // Given: A server that sends 300 KB
+            serveLargeBody(chunks);
+
+            // When: Reading the body as a stream
+            final Long received = aWebClient(filter).get()
+                .uri("/large")
+                .retrieve()
+                .bodyToFlux(DataBuffer.class)
+                .map(ReactiveHttpFilterTest::releasedSize)
+                .reduce(0L, Long::sum)
+                .block();
+
+            // Then: The caller receives it completely and only the start is logged
+            assertThat(received, is(equalTo((long) LARGE_BODY_SIZE)));
+            assertLargeBodyLoggedOnce();
+        });
+    }
+
+    @ParameterizedTest(name = "chunks={0}")
+    @ValueSource(
+        ints = {
+            1,
+            30
+        }
+    )
+    @DisplayName("Should complete a call that discards a body over the codec limit")
+    void shouldCompleteCallThatDiscardsBodyOverCodecLimit(final int chunks) {
+        withFilter(true, filter -> {
+            // Given: A server that sends 300 KB
+            serveLargeBody(chunks);
+            final WebClient client = aWebClient(filter);
+
+            // When: Calling it without reading the body
+            final ResponseEntity<Void> entity = client.get().uri("/large").retrieve().toBodilessEntity().block();
+
+            // Then: The call succeeds and only the start of the body is logged
+            assertThat(entity.getStatusCode(), is(HttpStatus.OK));
+            assertLargeBodyLoggedOnce();
+
+            // And: Releasing the body explicitly behaves the same
+            appender.list.clear();
+            client.get().uri("/large").exchangeToMono(ClientResponse::releaseBody).block();
+            assertLargeBodyLoggedOnce();
+        });
+    }
+
+    @Test
+    @DisplayName("Should keep secrets in the URL out of spans and logs")
+    void shouldKeepUrlSecretsOutOfSpansAndLogs() {
+        withFilter(false, filter -> {
+            // Given: A URL with user info, a token and a harmless parameter
+            final URI uri = URI.create(
+                "http://jane:hunter2@" + HOST + ":" + server.getAddress().getPort() + "/?access_token=abc%26def&page=2"
+            );
+
+            // When: Calling it
+            aWebClient(filter).get().uri(uri).retrieve().bodyToMono(String.class).block();
+
+            // Then: Only the harmless parameter is traced and logged
+            assertThat(
+                theExportedSpan().getAttributes().get(AttributeKey.stringKey(SPAN_EXT_REQUEST_QUERY.getKey())),
+                is(equalTo("access_token=***&page=2"))
+            );
+            assertThat(theExportedSpan().toString(), allOf(not(containsString("abc")), not(containsString("hunter2"))));
+            assertThat(
+                appender.list.getFirst().getFormattedMessage(),
+                allOf(containsString("access_token=***&page=2"), not(containsString("abc")), not(containsString("hunter2")))
+            );
+        });
+    }
+
+    @Test
+    @DisplayName("Should have the client span current when the exchange is called and subscribed")
+    void shouldHaveClientSpanCurrentDuringExchange() {
+        // Given: An exchange that records the current span
+        final ExchangeFilterFunction filter = aFilterWith(aSpanManager()).getExchangeFilter(SERVICE_NAME_VALUE);
+        final List<String> current = new CopyOnWriteArrayList<>();
+        final ExchangeFunction exchange = request -> {
+            current.add(Span.current().getSpanContext().getSpanId());
+            return Mono.defer(() -> {
+                current.add(Span.current().getSpanContext().getSpanId());
+                return Mono.just(ClientResponse.create(HttpStatus.OK).build());
+            });
+        };
+
+        // When: Calling it within an active trace
+        final String afterwards = callWithin(anActiveSpan(), filter, exchange);
+
+        // Then: The client span was current both times, and the caller's span is current again
+        final String clientSpanId = theExportedSpan().getSpanId();
+        assertThat(current, contains(clientSpanId, clientSpanId));
+        assertThat(afterwards, is(equalTo(TEST_SPAN_ID)));
+    }
+
+    @Test
+    @DisplayName("Should restore the caller's context when the exchange fails")
+    void shouldRestoreCallerContextWhenExchangeFails() {
+        // Given: Exchanges that throw or signal an error
+        final ExchangeFilterFunction filter = aFilterWith(aSpanManager()).getExchangeFilter(SERVICE_NAME_VALUE);
+
+        // When: Calling them within an active trace
+        final String afterThrow = callWithin(anActiveSpan(), filter, request -> {
+            throw new IllegalStateException("boom");
+        });
+        final String afterError = callWithin(anActiveSpan(), filter, request -> Mono.error(new IOException("boom")));
+
+        // Then: The caller's span is current again
+        assertThat(List.of(afterThrow, afterError), contains(TEST_SPAN_ID, TEST_SPAN_ID));
+    }
+
+    @Test
+    @DisplayName("Should not leave the client span current on the response thread")
+    void shouldNotLeaveClientSpanCurrentOnResponseThread() {
+        // Given: A client called within an active trace
+        final WebClient client = aWebClient(aFilterWith(aSpanManager()));
+
+        // When: Reading the current span on the thread that delivers the body
+        final Boolean valid = Context.current()
+            .with(anActiveSpan())
+            .wrapSupplier(
+                () -> client.get()
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .map(body -> Span.current().getSpanContext().isValid())
+                    .block()
+            )
+            .get();
+
+        // Then: No span is current there
+        assertThat(valid, is(false));
+    }
+
+    @SuppressWarnings("try")
+    private static String callWithin(final Span caller, final ExchangeFilterFunction filter, final ExchangeFunction exchange) {
+        try (Scope scope = caller.makeCurrent()) {
+            filter.filter(ClientRequest.create(HttpMethod.GET, URI.create("http://" + HOST)).build(), exchange).onErrorComplete().block();
+            return Span.current().getSpanContext().getSpanId();
+        }
+    }
+
+    private void serveLargeBody(final int chunks) {
+        final byte[] chunk = "x".repeat(LARGE_BODY_SIZE / chunks).getBytes();
+        server.createContext("/large", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(200, 0);
+                for (int index = 0; index < chunks; index++) {
+                    exchange.getResponseBody().write(chunk);
+                    exchange.getResponseBody().flush();
+                }
+            }
+        });
+    }
+
+    private void assertLargeBodyLoggedOnce() {
+        assertThat(appender.list, hasSize(2));
+        assertThat(
+            appender.list.getLast().getFormattedMessage(),
+            endsWith("\t" + "x".repeat(LOGGED_LENGTH) + "... [TRUNCATED: " + LARGE_BODY_SIZE + " bytes]")
+        );
+    }
+
+    private static long releasedSize(final DataBuffer buffer) {
+        final int size = buffer.readableByteCount();
+        DataBufferUtils.release(buffer);
+        return size;
     }
 }

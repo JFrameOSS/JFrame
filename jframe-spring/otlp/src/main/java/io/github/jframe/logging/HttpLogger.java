@@ -3,6 +3,7 @@ package io.github.jframe.logging;
 import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.jframe.logging.util.HttpHeaderMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.URI;
@@ -70,7 +71,7 @@ public final class HttpLogger {
      * @param method         the HTTP method of the request (e.g., GET, POST)
      * @param uri            the URI of the request
      * @param headers        the HTTP headers of the request
-     * @param passwordMasker the password masker to use for masking sensitive headers
+     * @param passwordMasker the password masker to use for masking the URI and sensitive headers
      */
     public static void logRequest(final HttpMethod method, final URI uri, final HttpHeaders headers,
         final PasswordMasker passwordMasker) {
@@ -80,7 +81,7 @@ public final class HttpLogger {
 
         final StringBuilder message = new StringBuilder();
         message.append(REQUEST_PREFIX).append('\n');
-        message.append("Request: ").append(method).append(' ').append(uri).append('\n');
+        message.append("Request: ").append(method).append(' ').append(HttpUriMasker.mask(uri, passwordMasker)).append('\n');
         message.append("Headers:\n");
         appendHeaders(message, headers, passwordMasker);
 

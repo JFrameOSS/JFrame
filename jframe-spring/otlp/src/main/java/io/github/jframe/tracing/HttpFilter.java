@@ -16,6 +16,8 @@ import java.util.Optional;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRequest;
+import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.stereotype.Component;
@@ -60,10 +62,7 @@ public class HttpFilter {
                 .orElse(null);
 
             try {
-                if (nonNull(span)) {
-                    injectSpan(span, request.getHeaders());
-                }
-                final ClientHttpResponse response = logResponseIfEnabled(execution.execute(request, body));
+                final ClientHttpResponse response = logResponseIfEnabled(execute(span, request, body, execution));
                 if (nonNull(span)) {
                     spanManager.get().enrichOutboundSpan(span, response.getStatusCode(), response.getHeaders());
                 }
@@ -89,9 +88,14 @@ public class HttpFilter {
             "PMD.UnusedLocalVariable"
         }
     )
-    private void injectSpan(final Span span, final HttpHeaders headers) {
+    private ClientHttpResponse execute(final Span span, final HttpRequest request, final byte[] body,
+        final ClientHttpRequestExecution execution) throws IOException {
+        if (span == null) {
+            return execution.execute(request, body);
+        }
         try (Scope scope = span.makeCurrent()) {
-            spanManager.get().injectTraceContext(headers);
+            spanManager.get().injectTraceContext(request.getHeaders());
+            return execution.execute(request, body);
         }
     }
 

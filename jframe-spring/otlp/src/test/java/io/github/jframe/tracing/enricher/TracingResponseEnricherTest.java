@@ -2,6 +2,7 @@ package io.github.jframe.tracing.enricher;
 
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.support.UnitTest;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
@@ -9,6 +10,7 @@ import io.opentelemetry.api.trace.StatusCode;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -80,7 +82,7 @@ class TracingResponseEnricherTest extends UnitTest {
     @Override
     @BeforeEach
     public void setUp() {
-        enricher = new TracingResponseEnricher();
+        enricher = new TracingResponseEnricher(new PasswordMasker(List.of("pinCode")));
 
         // Default span setup: recording with valid context
         when(span.isRecording()).thenReturn(true);
@@ -266,6 +268,22 @@ class TracingResponseEnricherTest extends UnitTest {
         // Then: The resource's traceId and spanId are set from the span context
         assertThat(resource.getTraceId(), is(equalTo(TRACE_ID_VALUE)));
         assertThat(resource.getSpanId(), is(equalTo(SPAN_ID_VALUE)));
+    }
+
+    @Test
+    @DisplayName("Should keep secrets in the query out of the span")
+    void shouldMaskQuerySecretsWhenEnrichingErrorResponse() {
+        // Given: A query with a token, a configured field and a harmless parameter
+        when(httpServletRequest.getQueryString()).thenReturn("token=abc%26def&pinCode=1234&page=2");
+
+        // When: Enriching the error response
+        try (MockedStatic<Span> spanStatic = mockStatic(Span.class)) {
+            spanStatic.when(Span::current).thenReturn(span);
+            enricher.doEnrich(new ErrorResponseResource(), new RuntimeException("boom"), servletWebRequest, HTTP_STATUS);
+        }
+
+        // Then: The secrets are masked and the harmless parameter stays
+        verify(span).setAttribute(SPAN_HTTP_QUERY.getKey(), "token=***&pinCode=***&page=2");
     }
 
     // ======================== FACTORY METHODS ========================

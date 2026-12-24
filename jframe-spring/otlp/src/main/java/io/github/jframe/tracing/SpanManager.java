@@ -1,6 +1,8 @@
 package io.github.jframe.tracing;
 
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import io.github.jframe.security.AuthenticationConstants;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -41,6 +43,8 @@ public class SpanManager {
 
     private final OpenTelemetry openTelemetry;
 
+    private final PasswordMasker passwordMasker;
+
     /**
      * Creates a new outbound span for an HTTP request, setting various attributes such as method, URI, service name, and user information.
      *
@@ -61,7 +65,7 @@ public class SpanManager {
             .setAttribute(SPAN_HTTP_TRANSACTION_ID.getKey(), EcsFields.get(TX_ID))
             .setAttribute(SPAN_HTTP_REQUEST_ID.getKey(), EcsFields.get(REQUEST_ID))
             .setAttribute(SPAN_EXT_REQUEST_URI.getKey(), host + uri.getPath())
-            .setAttribute(SPAN_EXT_REQUEST_QUERY.getKey(), uri.getQuery())
+            .setAttribute(SPAN_EXT_REQUEST_QUERY.getKey(), HttpUriMasker.maskQuery(uri.getRawQuery(), passwordMasker))
             .setAttribute(SPAN_EXT_REQUEST_METHOD.getKey(), methodName)
             .startSpan();
     }

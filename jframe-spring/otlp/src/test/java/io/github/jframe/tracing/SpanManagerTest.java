@@ -1,5 +1,6 @@
 package io.github.jframe.tracing;
 
+import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.support.UnitTest;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.*;
@@ -8,6 +9,7 @@ import io.opentelemetry.context.propagation.ContextPropagators;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 
 import java.net.URI;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -62,7 +64,7 @@ class SpanManagerTest extends UnitTest {
     @Override
     @BeforeEach
     public void setUp() {
-        spanManager = new SpanManager(tracer, openTelemetry);
+        spanManager = new SpanManager(tracer, openTelemetry, new PasswordMasker(List.of("pinCode")));
 
         setupSpanBuilderMocks();
         setupOpenTelemetryMocks();
@@ -325,5 +327,20 @@ class SpanManagerTest extends UnitTest {
     private void setupOpenTelemetryMocks() {
         lenient().when(openTelemetry.getPropagators()).thenReturn(contextPropagators);
         lenient().when(contextPropagators.getTextMapPropagator()).thenReturn(textMapPropagator);
+    }
+
+    @Test
+    @DisplayName("Should keep secrets in the URL out of the span")
+    void shouldMaskUrlSecretsWhenCreatingOutboundSpan() {
+        // Given: A URL with user info, an encoded token, a configured field and a harmless parameter
+        final URI uri = URI.create("https://jane:hunter2@example.com/api?access_token=abc%26def&pinCode=1234&page=2");
+
+        // When: Creating an outbound span
+        spanManager.createOutboundSpan(HttpMethod.GET, uri, SERVICE_NAME_VALUE);
+
+        // Then: The secrets are masked and the harmless parameter stays
+        verify(tracer).spanBuilder("GET example.com");
+        verify(spanBuilder).setAttribute(SPAN_EXT_REQUEST_URI.getKey(), "example.com/api");
+        verify(spanBuilder).setAttribute(SPAN_EXT_REQUEST_QUERY.getKey(), "access_token=***&pinCode=***&page=2");
     }
 }

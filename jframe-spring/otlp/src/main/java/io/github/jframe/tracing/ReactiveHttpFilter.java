@@ -91,7 +91,7 @@ public class ReactiveHttpFilter {
             return exchange;
         }
         final SpanManager manager = spanManager.get();
-        return exchange
+        return withCurrentSpan(exchange, span)
             .doOnNext(response -> manager.enrichOutboundSpan(span, response.statusCode(), response.headers().asHttpHeaders()))
             .doOnError(throwable -> {
                 span.recordException(throwable);
@@ -99,6 +99,21 @@ public class ReactiveHttpFilter {
             })
             .doOnTerminate(() -> finishIfActive(manager, span))
             .doOnCancel(() -> finishIfActive(manager, span));
+    }
+
+    /** Makes the span current on the subscribing thread only, until the subscription returns. */
+    @SuppressWarnings(
+        {
+            "try",
+            "PMD.UnusedLocalVariable"
+        }
+    )
+    private static Mono<ClientResponse> withCurrentSpan(final Mono<ClientResponse> exchange, final Span span) {
+        return Mono.fromDirect(subscriber -> {
+            try (Scope scope = span.makeCurrent()) {
+                exchange.subscribe(subscriber);
+            }
+        });
     }
 
     /** A cancel signal can still arrive after the response has ended the span. */
