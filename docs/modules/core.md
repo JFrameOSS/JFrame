@@ -7,7 +7,7 @@ Framework-agnostic infrastructure shared by Spring and Quarkus adapter modules. 
 ```
 RuntimeException
 └── JFrameException (base)
-    ├── HttpException (+ Response.Status, + errorCode, + errorReason)
+    ├── HttpException (+ ApiStatus, + errorCode, + errorReason)
     │   ├── BadRequestException           (400)
     │   ├── ResourceNotFoundException     (404)
     │   ├── RateLimitExceededException    (429, + limit/remaining/resetDate)
@@ -29,7 +29,7 @@ Three methods every error code must provide:
 public interface ApiError {
     String getErrorCode();   // e.g. "USER_001"
     String getReason();      // e.g. "User not found"
-    Response.Status getHttpStatus();
+    ApiStatus getHttpStatus();
 }
 ```
 
@@ -37,12 +37,12 @@ Define application-specific error codes by implementing `ApiError`:
 
 ```java
 public enum UserErrors implements ApiError {
-    USER_NOT_FOUND("USER_001", "User does not exist", Response.Status.NOT_FOUND),
-    USER_DISABLED("USER_002", "User account is disabled", Response.Status.FORBIDDEN);
+    USER_NOT_FOUND("USER_001", "User does not exist", ApiStatus.NOT_FOUND),
+    USER_DISABLED("USER_002", "User account is disabled", ApiStatus.FORBIDDEN);
 
     private final String errorCode;
     private final String reason;
-    private final Response.Status httpStatus;
+    private final ApiStatus httpStatus;
     // constructor + getters
 }
 
@@ -57,20 +57,20 @@ Built-in `ApiError` constants for common cases:
 
 ```java
 public enum JFrameErrorCode implements ApiError {
-    BAD_REQUEST(Response.Status.BAD_REQUEST),
-    UNAUTHORIZED(Response.Status.UNAUTHORIZED),
-    FORBIDDEN(Response.Status.FORBIDDEN),
-    NOT_FOUND(Response.Status.NOT_FOUND),
-    METHOD_NOT_ALLOWED(Response.Status.METHOD_NOT_ALLOWED),
-    NOT_ACCEPTABLE(Response.Status.NOT_ACCEPTABLE),
-    UNSUPPORTED_MEDIA_TYPE(Response.Status.UNSUPPORTED_MEDIA_TYPE),
-    RATE_LIMIT_EXCEEDED("RATE_LIMIT_EXCEEDED", "Rate limit exceeded", Response.Status.TOO_MANY_REQUESTS),
-    VALIDATION_ERROR("VALIDATION_ERROR", "Validation failed", Response.Status.BAD_REQUEST),
-    INTERNAL_SERVER_ERROR("INTERNAL_SERVER_ERROR", "Internal server error", Response.Status.INTERNAL_SERVER_ERROR),
-    HTTP_ERROR("HTTP_ERROR", "HTTP error", Response.Status.BAD_REQUEST),
-    INVALID_SORT("INVALID_SORT", "Invalid sort field or direction", Response.Status.BAD_REQUEST),
-    INVALID_SEARCH("INVALID_SEARCH", "Invalid search field or value", Response.Status.BAD_REQUEST),
-    INVALID_PAGE("INVALID_PAGE", "Invalid page number or size", Response.Status.BAD_REQUEST);
+    BAD_REQUEST(ApiStatus.BAD_REQUEST),
+    UNAUTHORIZED(ApiStatus.UNAUTHORIZED),
+    FORBIDDEN(ApiStatus.FORBIDDEN),
+    NOT_FOUND(ApiStatus.NOT_FOUND),
+    METHOD_NOT_ALLOWED(ApiStatus.METHOD_NOT_ALLOWED),
+    NOT_ACCEPTABLE(ApiStatus.NOT_ACCEPTABLE),
+    UNSUPPORTED_MEDIA_TYPE(ApiStatus.UNSUPPORTED_MEDIA_TYPE),
+    RATE_LIMIT_EXCEEDED("RATE_LIMIT_EXCEEDED", "Rate limit exceeded", ApiStatus.TOO_MANY_REQUESTS),
+    VALIDATION_ERROR("VALIDATION_ERROR", "Validation failed", ApiStatus.BAD_REQUEST),
+    INTERNAL_SERVER_ERROR("INTERNAL_SERVER_ERROR", "Internal server error", ApiStatus.INTERNAL_SERVER_ERROR),
+    HTTP_ERROR("HTTP_ERROR", "HTTP error", ApiStatus.BAD_REQUEST),
+    INVALID_SORT("INVALID_SORT", "Invalid sort field or direction", ApiStatus.BAD_REQUEST),
+    INVALID_SEARCH("INVALID_SEARCH", "Invalid search field or value", ApiStatus.BAD_REQUEST),
+    INVALID_PAGE("INVALID_PAGE", "Invalid page number or size", ApiStatus.BAD_REQUEST);
 }
 ```
 
@@ -98,15 +98,14 @@ new ResourceNotFoundException(Throwable cause)
 new RateLimitExceededException(int limit, int remaining, ZonedDateTime resetDate)
 ```
 
-### HttpStatusCode enum
+### ApiStatus enum
 
-Framework-independent HTTP status codes with utility methods:
+Framework-independent HTTP status of an `ApiError`, in `io.github.jframe.exception`:
 
 ```java
-HttpStatusCode.NOT_FOUND.getCode();        // 404
-HttpStatusCode.NOT_FOUND.getReason();      // "Not Found"
-HttpStatusCode.NOT_FOUND.is4xxClientError(); // true
-HttpStatusCode.valueOf(429);               // TOO_MANY_REQUESTS
+ApiStatus.NOT_FOUND.getStatusCode();     // 404
+ApiStatus.NOT_FOUND.getReasonPhrase();   // "Not Found"
+ApiStatus.fromStatusCode(429);           // TOO_MANY_REQUESTS, or null when unknown
 ```
 
 ### ErrorResponseResource fields
@@ -164,14 +163,14 @@ validator.validateAndThrow(request);  // throws ValidationException
 result.throwIfInvalid();  // throws ValidationException if it has errors
 ```
 
-### Hamcrest matcher support
+### Predicate conditions
 
 ```java
-import static org.hamcrest.Matchers.*;
-
-result.rejectValueIf(email, blankOrNullString(), "email_required");
-result.rejectValueIf(age, lessThan(18), "too_young");
+result.rejectValueIf(email, e -> e == null || e.isBlank(), "email_required");
+result.rejectValueIf(age, a -> a < 18, "too_young");
 ```
+
+A predicate receives `null` as is, so guard values that can be `null`. To use a Hamcrest matcher, declare Hamcrest yourself and pass `matcher::matches`.
 
 ### Nested validation
 

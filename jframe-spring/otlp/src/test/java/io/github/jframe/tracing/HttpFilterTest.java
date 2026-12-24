@@ -28,7 +28,6 @@ import org.springframework.http.client.ClientHttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 
 import static io.github.jframe.util.constants.Constants.Headers.REQ_ID_HEADER;
 import static io.github.jframe.util.constants.Constants.Headers.TX_ID_HEADER;
@@ -181,18 +180,6 @@ class HttpFilterTest extends UnitTest {
 
         // And: No span operations were attempted
         verify(spanManager, never()).createOutboundSpan(any(), any(), any());
-    }
-
-    @Test
-    @DisplayName("Should create exchange filter for reactive requests")
-    void shouldReturnExchangeFilterWhenCreatingReactiveFilter() {
-        // Given: Service name
-
-        // When: Creating exchange filter for reactive web client
-        final ExchangeFilterFunction exchangeFilter = httpFilter.getExchangeFilter(SERVICE_NAME_VALUE);
-
-        // Then: Exchange filter is created
-        assertThat(exchangeFilter, is(notNullValue()));
     }
 
     @Test

@@ -69,7 +69,7 @@ The `RequestResponseLogFilter` and `RequestDurationFilter` short-circuit when DE
 
 ## Outbound HTTP Logging
 
-`LoggingClientHttpRequestInterceptor` — `ClientHttpRequestInterceptor` for RestTemplate/WebClient.
+`LoggingClientHttpRequestInterceptor` — `ClientHttpRequestInterceptor` for RestTemplate/RestClient.
 
 ```java
 @Bean

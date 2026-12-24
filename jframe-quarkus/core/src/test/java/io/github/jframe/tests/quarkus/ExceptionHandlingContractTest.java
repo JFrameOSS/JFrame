@@ -1,5 +1,6 @@
 package io.github.jframe.tests.quarkus;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.core.BadRequestException;
 import io.github.jframe.exception.core.RateLimitExceededException;
@@ -75,7 +76,7 @@ class ExceptionHandlingContractTest {
     void shouldRenderBusinessHttpExceptionAsProblemDetails() {
         // Given: An HttpException(ORDER_CLOSED, 409)
         final HttpException exception =
-            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT));
+            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT));
 
         // When: Mapping it
         final Response response = map(new HttpExceptionMapper(), exception, "/test/business");
@@ -98,7 +99,7 @@ class ExceptionHandlingContractTest {
     void shouldNotLeakWrappedCauseMessage() {
         // Given: An HttpException wrapping an internal cause
         final HttpException exception = new HttpException(
-            new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT),
+            new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT),
             new IllegalStateException(SECRET_MESSAGE)
         );
 
@@ -114,7 +115,7 @@ class ExceptionHandlingContractTest {
     @DisplayName("Should keep unsafe error code verbatim and omit type without base URI")
     void shouldKeepErrorCodeVerbatimWhenNoTypeBaseUri() {
         // Given: An error code containing a space and a slash
-        final HttpException exception = new HttpException(new TestApiError("BAD CODE/1", "Unsafe code", Response.Status.BAD_REQUEST));
+        final HttpException exception = new HttpException(new TestApiError("BAD CODE/1", "Unsafe code", ApiStatus.BAD_REQUEST));
 
         // When: Mapping it
         final Map<String, Object> body = body(map(new HttpExceptionMapper(), exception, "/test/unsafe-code"));
@@ -280,7 +281,7 @@ class ExceptionHandlingContractTest {
             final ContainerRequestContext requestContext, final int statusCode) {
             Extensions.add(resource, "tenant", "acme");
             Extensions.add(resource, "enricherOrder", "late");
-            resource.setError(new TestApiError("ORDER_NOT_FOUND", "Order does not exist", Response.Status.NOT_FOUND));
+            resource.setError(new TestApiError("ORDER_NOT_FOUND", "Order does not exist", ApiStatus.NOT_FOUND));
         }
     }
 

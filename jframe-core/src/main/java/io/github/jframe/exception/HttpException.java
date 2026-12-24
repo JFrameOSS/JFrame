@@ -20,7 +20,7 @@ public class HttpException extends JFrameException {
 
     private static final String PARAM_HTTP_STATUS = "httpStatus";
 
-    private final jakarta.ws.rs.core.Response.Status httpStatus;
+    private final ApiStatus httpStatus;
 
     private final String errorCode;
 

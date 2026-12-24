@@ -1,13 +1,12 @@
 package io.github.jframe.exception.handler;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.tests.spring.TestApplication;
 import io.github.jframe.tests.spring.TestSecurityConfiguration;
 import io.github.support.ProblemJson;
 import io.github.support.fixtures.TestApiError;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
-
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,7 +51,7 @@ public class ErrorResponseWriterMapperTest {
         final MockHttpServletResponse response = new MockHttpServletResponse();
 
         // When: Writing an error from a filter
-        ErrorResponseWriter.write(request, response, new TestApiError("TOKEN_EXPIRED", "Token has expired", Response.Status.UNAUTHORIZED));
+        ErrorResponseWriter.write(request, response, new TestApiError("TOKEN_EXPIRED", "Token has expired", ApiStatus.UNAUTHORIZED));
         final String json = response.getContentAsString();
 
         // Then: Output is indented (application mapper) and still conforms

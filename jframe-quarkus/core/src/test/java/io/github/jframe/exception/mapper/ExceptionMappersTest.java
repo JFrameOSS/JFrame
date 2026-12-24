@@ -1,5 +1,6 @@
 package io.github.jframe.exception.mapper;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.core.BadRequestException;
 import io.github.jframe.exception.core.RateLimitExceededException;
@@ -96,7 +97,7 @@ public class ExceptionMappersTest extends UnitTest {
     public void shouldMapHttpExceptionWithErrorCodeToDynamicStatus() {
         // Given: An HttpException constructed from an ApiError with CONFLICT status
         final HttpExceptionMapper mapper = new HttpExceptionMapper();
-        final HttpException exception = new HttpException(new TestApiError("ERR_001", "test", Response.Status.CONFLICT));
+        final HttpException exception = new HttpException(new TestApiError("ERR_001", "test", ApiStatus.CONFLICT));
 
         // When: Mapping the exception
         final Response response = mapper.toResponse(exception);

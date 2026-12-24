@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * <li>Error accumulation and retrieval</li>
  * <li>Nested path management (push/pop)</li>
  * <li>Rejection methods (reject, rejectValue, rejectIf, rejectValueIf)</li>
- * <li>Hamcrest matcher integration</li>
+ * <li>Predicate-based rejection</li>
  * <li>Field rejection fluent API</li>
  * <li>Error merging from other ValidationResults</li>
  * <li>Indexed nested paths (e.g., items[0].name)</li>
@@ -127,7 +127,7 @@ public class ValidationResultTest extends UnitTest {
         final String code = "INVALID_VALUE";
 
         // When: Rejecting if matcher matches
-        validationResult.rejectIf(value, containsString("es"), code);
+        validationResult.rejectIf(value, containsString("es")::matches, code);
 
         // Then: Error is added
         assertThat(validationResult.hasErrors(), is(true));
@@ -142,7 +142,7 @@ public class ValidationResultTest extends UnitTest {
         final String code = "INVALID_VALUE";
 
         // When: Rejecting if matcher matches
-        validationResult.rejectIf(value, containsString("xyz"), code);
+        validationResult.rejectIf(value, containsString("xyz")::matches, code);
 
         // Then: No error is added
         assertThat(validationResult.hasErrors(), is(false));
@@ -205,7 +205,7 @@ public class ValidationResultTest extends UnitTest {
         final String code = "TOO_SMALL";
 
         // When: Rejecting value if matcher matches
-        validationResult.rejectValueIf(value, is(equalTo(5)), code);
+        validationResult.rejectValueIf(value, is(equalTo(5))::matches, code);
 
         // Then: Error is added
         assertThat(validationResult.hasErrors(), is(true));
@@ -220,7 +220,7 @@ public class ValidationResultTest extends UnitTest {
         final String code = "TOO_HIGH";
 
         // When: Rejecting value if matcher matches
-        validationResult.rejectValueIf(value, is(equalTo(150)), field, code);
+        validationResult.rejectValueIf(value, is(equalTo(150))::matches, field, code);
 
         // Then: Error is added with field
         assertThat(validationResult.getErrors(), hasSize(1));

@@ -1,6 +1,7 @@
 package io.github.jframe.exception.handler;
 
 import io.github.jframe.exception.ApiError;
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.JFrameErrorCode;
 import io.github.jframe.exception.core.ValidationException;
@@ -17,7 +18,6 @@ import java.io.Serial;
 import java.util.Collections;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.ws.rs.core.Response;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -119,9 +119,9 @@ public class ErrorResponseWriter {
 
         private final String errorCode;
         private final String reason;
-        private final Response.Status httpStatus;
+        private final ApiStatus httpStatus;
 
-        private SimpleApiError(final String errorCode, final String reason, final Response.Status httpStatus) {
+        private SimpleApiError(final String errorCode, final String reason, final ApiStatus httpStatus) {
             this.errorCode = errorCode;
             this.reason = reason;
             this.httpStatus = httpStatus;
@@ -138,7 +138,7 @@ public class ErrorResponseWriter {
         }
 
         @Override
-        public Response.Status getHttpStatus() {
+        public ApiStatus getHttpStatus() {
             return httpStatus;
         }
     }

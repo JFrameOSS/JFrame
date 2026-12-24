@@ -7,6 +7,7 @@ import io.github.jframe.factory.TracedRestClientFactory;
 import io.github.jframe.logging.aspect.TimerAspect;
 import io.github.jframe.security.filter.UserIdentityFilterConfiguration;
 import io.github.jframe.tracing.HttpFilter;
+import io.github.jframe.tracing.ReactiveHttpFilter;
 import io.github.jframe.tracing.SpanManager;
 import io.github.jframe.tracing.aspect.TracingAspect;
 import io.github.jframe.tracing.enricher.TracingResponseEnricher;
@@ -47,6 +48,9 @@ import org.springframework.web.client.RestClient;
         // UserIdentityFilterConfiguration carries @ConditionalOnProperty(matchIfMissing=true)
         // — @Import preserves it.
         UserIdentityFilterConfiguration.class,
+
+        // Registered only when the application provides WebFlux.
+        ReactiveHttpFilter.class,
 
         // Conditional beans — gated on @ConditionalOnProperty(jframe.otlp.disabled, havingValue="false").
         // @Import preserves class-level conditionals.

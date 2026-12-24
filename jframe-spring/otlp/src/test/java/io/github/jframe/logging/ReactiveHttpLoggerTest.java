@@ -19,10 +19,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 /**
- * Unit tests for {@link HttpLogger}.
+ * Unit tests for {@link ReactiveHttpLogger}.
  */
-@DisplayName("Logging - HttpLogger")
-class HttpLoggerTest extends UnitTest {
+@DisplayName("Logging - ReactiveHttpLogger")
+class ReactiveHttpLoggerTest extends UnitTest {
 
     @Mock
     private PasswordMasker passwordMasker;
@@ -38,7 +38,7 @@ class HttpLoggerTest extends UnitTest {
         when(passwordMasker.maskPasswordsIn(anyString())).thenThrow(new IllegalStateException("boom"));
 
         // When: Logging the reactive response
-        final ClientResponse logged = HttpLogger.logReactiveResponse(response, RESPONSE_LENGTH, passwordMasker).block();
+        final ClientResponse logged = ReactiveHttpLogger.logReactiveResponse(response, RESPONSE_LENGTH, passwordMasker).block();
 
         // Then: The downstream consumer still receives the body
         assertThat(logged.bodyToMono(String.class).block(), is("payload"));

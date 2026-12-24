@@ -5,7 +5,7 @@ dependencies {
 
     // ======= NECESSARY SPRING DEPENDENCIES =======
     api("org.springframework.boot:spring-boot-starter-web")
-    api("org.springframework.boot:spring-boot-starter-webflux")
+    compileOnly("org.springframework.boot:spring-boot-starter-webflux")
 
     // ======= OTEL DEPENDENCIES (https://opentelemetry.io/docs/getting-started/) =======
     api(libs.httpclient5)
@@ -15,5 +15,6 @@ dependencies {
     // ======= OTHER DEPENDENCIES =======
     compileOnly(libs.jakarta.servlet.api)
     compileOnly(libs.aspectjweaver)
+    testImplementation("org.springframework.boot:spring-boot-starter-webflux")
     testImplementation(testFixtures(project(":jframe-core")))
 }

@@ -13,6 +13,9 @@ dependencies {
     // Jackson annotations — compileOnly (transitive from jframe-core, not visible via quarkus-core chain)
     compileOnly(libs.jackson.annotations)
 
+    // JAX-RS API — compileOnly (provided by consumer's Quarkus REST stack)
+    compileOnly(libs.jakarta.wsrs.api)
+
     // Runtime extensions this extension builds on — api so consumers get them transitively
     // (deployment counterparts are declared in otlp-deployment).
     api(libs.quarkus.arc)
@@ -29,7 +32,9 @@ dependencies {
 
     // Test dependencies
     testImplementation(libs.jackson.annotations)
+    testImplementation(libs.jakarta.wsrs.api)
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.hamcrest)
     testImplementation(libs.mockito.core)
     testImplementation(libs.mockito.junit.jupiter)
     testImplementation(libs.smallrye.config)

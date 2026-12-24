@@ -1,17 +1,16 @@
 package io.github.support.fixtures;
 
 import io.github.jframe.exception.ApiError;
-
-import jakarta.ws.rs.core.Response;
+import io.github.jframe.exception.ApiStatus;
 
 /** Test implementation of {@link ApiError}. */
 public class TestApiError implements ApiError {
 
     private final String errorCode;
     private final String reason;
-    private final Response.Status httpStatus;
+    private final ApiStatus httpStatus;
 
-    public TestApiError(final String errorCode, final String reason, final Response.Status httpStatus) {
+    public TestApiError(final String errorCode, final String reason, final ApiStatus httpStatus) {
         this.errorCode = errorCode;
         this.reason = reason;
         this.httpStatus = httpStatus;
@@ -28,7 +27,7 @@ public class TestApiError implements ApiError {
     }
 
     @Override
-    public Response.Status getHttpStatus() {
+    public ApiStatus getHttpStatus() {
         return httpStatus;
     }
 }

@@ -1,11 +1,11 @@
 package io.github.jframe.exception.sort;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.JFrameErrorCode;
 import io.github.support.UnitTest;
 
 import java.util.ArrayList;
 import java.util.List;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,7 +48,7 @@ class InvalidSortExceptionTest extends UnitTest {
         final var ex = new InvalidSortException("bad", List.of("name"));
 
         // Then
-        assertThat(ex.getHttpStatus(), is(equalTo(Response.Status.BAD_REQUEST)));
+        assertThat(ex.getHttpStatus(), is(equalTo(ApiStatus.BAD_REQUEST)));
     }
 
     @Test
@@ -80,7 +80,7 @@ class InvalidSortExceptionTest extends UnitTest {
     void shouldExposeInvalidSortConstant() {
         // Given / When / Then
         assertThat(JFrameErrorCode.INVALID_SORT, is(notNullValue()));
-        assertThat(JFrameErrorCode.INVALID_SORT.getHttpStatus(), is(Response.Status.BAD_REQUEST));
+        assertThat(JFrameErrorCode.INVALID_SORT.getHttpStatus(), is(ApiStatus.BAD_REQUEST));
         assertThat(JFrameErrorCode.INVALID_SORT.getErrorCode(), is("INVALID_SORT"));
     }
 }

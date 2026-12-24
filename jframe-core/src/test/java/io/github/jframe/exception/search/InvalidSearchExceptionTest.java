@@ -1,12 +1,12 @@
 package io.github.jframe.exception.search;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.JFrameErrorCode;
 import io.github.support.UnitTest;
 
 import java.util.ArrayList;
 import java.util.List;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,7 +43,7 @@ class InvalidSearchExceptionTest extends UnitTest {
         // Then: It maps to INVALID_SEARCH / 400
         assertThat(exception, is(instanceOf(HttpException.class)));
         assertThat(exception.getErrorCode(), is(equalTo("INVALID_SEARCH")));
-        assertThat(exception.getHttpStatus(), is(equalTo(Response.Status.BAD_REQUEST)));
+        assertThat(exception.getHttpStatus(), is(equalTo(ApiStatus.BAD_REQUEST)));
         assertThat(exception.getRejectedValue(), is(nullValue()));
     }
 
@@ -53,7 +53,7 @@ class InvalidSearchExceptionTest extends UnitTest {
         // Given / When / Then: The enum constant carries code, reason and status
         assertThat(JFrameErrorCode.INVALID_SEARCH.getErrorCode(), is(equalTo("INVALID_SEARCH")));
         assertThat(JFrameErrorCode.INVALID_SEARCH.getReason(), is(equalTo("Invalid search field or value")));
-        assertThat(JFrameErrorCode.INVALID_SEARCH.getHttpStatus(), is(equalTo(Response.Status.BAD_REQUEST)));
+        assertThat(JFrameErrorCode.INVALID_SEARCH.getHttpStatus(), is(equalTo(ApiStatus.BAD_REQUEST)));
     }
 
     @Test

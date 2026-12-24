@@ -1,5 +1,6 @@
 package io.github.jframe.exception.factory;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.core.RateLimitExceededException;
 import io.github.jframe.exception.core.ValidationException;
@@ -18,7 +19,6 @@ import io.github.support.fixtures.TestApiError;
 import java.time.OffsetDateTime;
 import java.util.List;
 import jakarta.validation.ConstraintViolationException;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -56,7 +56,7 @@ public class DefaultErrorResponseFactoryTest extends UnitTest {
     @DisplayName("Should create base ErrorResponseResource for HttpException with errorCode")
     public void shouldCreateBaseErrorResponseResourceForHttpExceptionWithErrorCode() {
         // Given: An HttpException created via ApiError constructor (errorCode flows through normal path)
-        final HttpException exception = new HttpException(new TestApiError("ERR_001", "test", Response.Status.BAD_REQUEST));
+        final HttpException exception = new HttpException(new TestApiError("ERR_001", "test", ApiStatus.BAD_REQUEST));
 
         // When: Creating error response resource
         final ErrorResponseResource resource = factory.create(exception);

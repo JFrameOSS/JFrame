@@ -1,5 +1,6 @@
 package io.github.jframe.tests.spring;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.core.BadRequestException;
 import io.github.jframe.exception.core.RateLimitExceededException;
@@ -14,7 +15,6 @@ import io.github.support.fixtures.TestApiError;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
-import jakarta.ws.rs.core.Response;
 
 import org.springframework.core.MethodParameter;
 import org.springframework.security.access.AccessDeniedException;
@@ -56,14 +56,14 @@ public class TestController {
     /** Throws a business {@link HttpException} — expected HTTP 409. */
     @GetMapping("/business")
     public void business() {
-        throw new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT));
+        throw new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT));
     }
 
     /** Throws an {@link HttpException} wrapping an internal cause — expected HTTP 409. */
     @GetMapping("/business-with-cause")
     public void businessWithCause() {
         throw new HttpException(
-            new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT),
+            new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT),
             new IllegalStateException(SECRET_MESSAGE)
         );
     }
@@ -71,7 +71,7 @@ public class TestController {
     /** Throws an {@link HttpException} whose error code is not URI-safe — expected HTTP 400. */
     @GetMapping("/unsafe-code")
     public void unsafeCode() {
-        throw new HttpException(new TestApiError("BAD CODE/1", "Unsafe code", Response.Status.BAD_REQUEST));
+        throw new HttpException(new TestApiError("BAD CODE/1", "Unsafe code", ApiStatus.BAD_REQUEST));
     }
 
     /** Throws {@link RateLimitExceededException} — expected HTTP 429. */

@@ -20,7 +20,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
-import org.springframework.web.reactive.function.client.ClientRequest;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.*;
 import static io.github.jframe.logging.ecs.EcsFieldNames.USER_NAME;
@@ -112,13 +111,14 @@ public class SpanManager {
     }
 
     /**
-     * Injects the current trace context into the provided ClientRequest.Builder.
+     * Injects the current trace context into the provided carrier.
      *
-     * @param requestBuilder the ClientRequest.Builder to inject the trace context into
+     * @param carrier the carrier to inject the trace context into
+     * @param setter  sets a header on the carrier
+     * @param <C>     the carrier type
      */
-    public void injectTraceContext(final ClientRequest.Builder requestBuilder) {
-        final TextMapSetter<ClientRequest.Builder> setter = ClientRequest.Builder::header;
-        openTelemetry.getPropagators().getTextMapPropagator().inject(Context.current(), requestBuilder, setter);
+    public <C> void injectTraceContext(final C carrier, final TextMapSetter<C> setter) {
+        openTelemetry.getPropagators().getTextMapPropagator().inject(Context.current(), carrier, setter);
     }
 
     private String extractContentType(final HttpHeaders headers) {

@@ -263,7 +263,7 @@ class SpanManagerTest extends UnitTest {
         final ClientRequest.Builder requestBuilder = mock(ClientRequest.Builder.class);
 
         // When: Injecting trace context
-        spanManager.injectTraceContext(requestBuilder);
+        spanManager.injectTraceContext(requestBuilder, ClientRequest.Builder::header);
 
         // Then: Context propagator is called to inject trace context
         final ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);

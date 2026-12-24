@@ -2,7 +2,6 @@ package io.github.jframe.exception;
 
 import java.util.Arrays;
 import java.util.Optional;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Standard JFrame error codes implementing {@link ApiError}.
@@ -13,35 +12,35 @@ import jakarta.ws.rs.core.Response;
  */
 public enum JFrameErrorCode implements ApiError {
 
-    BAD_REQUEST(Response.Status.BAD_REQUEST),
-    UNAUTHORIZED(Response.Status.UNAUTHORIZED),
-    FORBIDDEN(Response.Status.FORBIDDEN),
-    NOT_FOUND(Response.Status.NOT_FOUND),
-    METHOD_NOT_ALLOWED(Response.Status.METHOD_NOT_ALLOWED),
-    NOT_ACCEPTABLE(Response.Status.NOT_ACCEPTABLE),
-    UNSUPPORTED_MEDIA_TYPE(Response.Status.UNSUPPORTED_MEDIA_TYPE),
-    RATE_LIMIT_EXCEEDED("RATE_LIMIT_EXCEEDED", "Rate limit exceeded", Response.Status.TOO_MANY_REQUESTS),
-    VALIDATION_ERROR("VALIDATION_ERROR", "Validation failed", Response.Status.BAD_REQUEST),
+    BAD_REQUEST(ApiStatus.BAD_REQUEST),
+    UNAUTHORIZED(ApiStatus.UNAUTHORIZED),
+    FORBIDDEN(ApiStatus.FORBIDDEN),
+    NOT_FOUND(ApiStatus.NOT_FOUND),
+    METHOD_NOT_ALLOWED(ApiStatus.METHOD_NOT_ALLOWED),
+    NOT_ACCEPTABLE(ApiStatus.NOT_ACCEPTABLE),
+    UNSUPPORTED_MEDIA_TYPE(ApiStatus.UNSUPPORTED_MEDIA_TYPE),
+    RATE_LIMIT_EXCEEDED("RATE_LIMIT_EXCEEDED", "Rate limit exceeded", ApiStatus.TOO_MANY_REQUESTS),
+    VALIDATION_ERROR("VALIDATION_ERROR", "Validation failed", ApiStatus.BAD_REQUEST),
     INTERNAL_SERVER_ERROR(
         "INTERNAL_SERVER_ERROR",
         "Internal server error",
-        Response.Status.INTERNAL_SERVER_ERROR
+        ApiStatus.INTERNAL_SERVER_ERROR
     ),
-    HTTP_ERROR("HTTP_ERROR", "HTTP error", Response.Status.BAD_REQUEST),
-    INVALID_SORT("INVALID_SORT", "Invalid sort field or direction", Response.Status.BAD_REQUEST),
-    INVALID_SEARCH("INVALID_SEARCH", "Invalid search field or value", Response.Status.BAD_REQUEST),
-    INVALID_PAGE("INVALID_PAGE", "Invalid page number or size", Response.Status.BAD_REQUEST);
+    HTTP_ERROR("HTTP_ERROR", "HTTP error", ApiStatus.BAD_REQUEST),
+    INVALID_SORT("INVALID_SORT", "Invalid sort field or direction", ApiStatus.BAD_REQUEST),
+    INVALID_SEARCH("INVALID_SEARCH", "Invalid search field or value", ApiStatus.BAD_REQUEST),
+    INVALID_PAGE("INVALID_PAGE", "Invalid page number or size", ApiStatus.BAD_REQUEST);
 
     private final String errorCode;
     private final String reason;
-    private final Response.Status httpStatus;
+    private final ApiStatus httpStatus;
 
     /** Status-derived code: name of the status, reason phrase as reason. */
-    JFrameErrorCode(final Response.Status httpStatus) {
+    JFrameErrorCode(final ApiStatus httpStatus) {
         this(httpStatus.name(), httpStatus.getReasonPhrase(), httpStatus);
     }
 
-    JFrameErrorCode(final String errorCode, final String reason, final Response.Status httpStatus) {
+    JFrameErrorCode(final String errorCode, final String reason, final ApiStatus httpStatus) {
         this.errorCode = errorCode;
         this.reason = reason;
         this.httpStatus = httpStatus;
@@ -70,7 +69,7 @@ public enum JFrameErrorCode implements ApiError {
     }
 
     @Override
-    public Response.Status getHttpStatus() {
+    public ApiStatus getHttpStatus() {
         return httpStatus;
     }
 }

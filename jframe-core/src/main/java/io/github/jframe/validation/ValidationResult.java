@@ -10,10 +10,10 @@ import java.util.Deque;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.function.Predicate;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.ReflectionToStringBuilder;
-import org.hamcrest.Matcher;
 
 import static java.util.Collections.unmodifiableList;
 import static org.apache.commons.lang3.builder.ToStringStyle.SHORT_PREFIX_STYLE;
@@ -127,9 +127,9 @@ public class ValidationResult implements Serializable {
         }
     }
 
-    /** Reject the value {@code actual} if the {@code matcher} matches. */
-    public <T> void rejectIf(final T actual, final Matcher<? super T> matcher, final String code) {
-        rejectIf(matcher.matches(actual), code);
+    /** Reject the value {@code actual} if the {@code predicate} matches. */
+    public <T> void rejectIf(final T actual, final Predicate<? super T> predicate, final String code) {
+        rejectIf(predicate.test(actual), code);
     }
 
     /** Reject the value with {@code code} error. */
@@ -161,10 +161,10 @@ public class ValidationResult implements Serializable {
     }
 
     /**
-     * Reject the value if {@code matcher} matches the value {@code actual}. Will return the {@code code} error on the {@code field}.
+     * Reject the value if {@code predicate} matches the value {@code actual}. Will return the {@code code} error.
      */
-    public <T> void rejectValueIf(final T actual, final Matcher<? super T> matcher, final String code) {
-        rejectValueIf(matcher.matches(actual), code);
+    public <T> void rejectValueIf(final T actual, final Predicate<? super T> predicate, final String code) {
+        rejectValueIf(predicate.test(actual), code);
     }
 
     /**
@@ -177,10 +177,10 @@ public class ValidationResult implements Serializable {
     }
 
     /**
-     * Reject the value if the value matches the {@code matcher}. Will return the {@code code} error on the {@code field}.
+     * Reject the value if the value matches the {@code predicate}. Will return the {@code code} error on the {@code field}.
      */
-    public <T> void rejectValueIf(final T actual, final Matcher<? super T> matcher, final String field, final String code) {
-        rejectValueIf(matcher.matches(actual), field, code);
+    public <T> void rejectValueIf(final T actual, final Predicate<? super T> predicate, final String field, final String code) {
+        rejectValueIf(predicate.test(actual), field, code);
     }
 
     /**
@@ -191,7 +191,7 @@ public class ValidationResult implements Serializable {
      * <pre>
      * validationResult.rejectField("houseNumber", "13-a")
      * .whenNull()
-     * .orWhen(containsString("a"))
+     * .orWhen(h -&gt; h.contains("a"))
      * .orWhen(h -&gt; h.length() &gt; 4);
      * </pre>
      *

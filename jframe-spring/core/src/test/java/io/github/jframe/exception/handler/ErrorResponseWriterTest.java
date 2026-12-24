@@ -1,5 +1,6 @@
 package io.github.jframe.exception.handler;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.core.RateLimitExceededException;
 import io.github.jframe.exception.core.ValidationException;
@@ -18,7 +19,6 @@ import java.util.Map;
 import java.util.UUID;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -77,7 +77,7 @@ public class ErrorResponseWriterTest {
         ErrorResponseWriter.write(
             request,
             response,
-            new TestApiError("TOKEN_EXPIRED", "Token has expired", Response.Status.UNAUTHORIZED)
+            new TestApiError("TOKEN_EXPIRED", "Token has expired", ApiStatus.UNAUTHORIZED)
         );
 
         // Then: Problem Details body, content type and enriched extensions
@@ -106,7 +106,7 @@ public class ErrorResponseWriterTest {
         final MockHttpServletResponse response = new MockHttpServletResponse();
 
         // When: Writing an error
-        ErrorResponseWriter.write(request, response, new TestApiError("TOKEN_EXPIRED", "Token has expired", Response.Status.UNAUTHORIZED));
+        ErrorResponseWriter.write(request, response, new TestApiError("TOKEN_EXPIRED", "Token has expired", ApiStatus.UNAUTHORIZED));
 
         // Then: Optional members may be absent, body still conforms
         ProblemJson.assertRfc9457(response.getContentAsString(), 401);
@@ -124,7 +124,7 @@ public class ErrorResponseWriterTest {
         ErrorResponseWriter.write(
             request,
             response,
-            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT))
+            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT))
         );
 
         // Then: Problem Details from the exception, enriched
@@ -153,7 +153,7 @@ public class ErrorResponseWriterTest {
             request,
             response,
             new HttpException(
-                new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT),
+                new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT),
                 new IllegalStateException(secret)
             )
         );
@@ -219,7 +219,7 @@ public class ErrorResponseWriterTest {
         ErrorResponseWriter.write(
             request,
             response,
-            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT))
+            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT))
         );
 
         // Then: Same content type as the ApiError overload would use
@@ -238,7 +238,7 @@ public class ErrorResponseWriterTest {
             request,
             response,
             new HttpException(
-                new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT),
+                new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT),
                 new IllegalStateException("password=hunter2")
             )
         );

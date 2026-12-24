@@ -57,12 +57,14 @@ public RestTemplate restTemplate(HttpFilter httpFilter) {
 }
 
 @Bean
-public WebClient webClient(HttpFilter httpFilter) {
+public WebClient webClient(ReactiveHttpFilter reactiveHttpFilter) {
     return WebClient.builder()
-        .filter(httpFilter.getExchangeFilter("payment-service"))
+        .filter(reactiveHttpFilter.getExchangeFilter("payment-service"))
         .build();
 }
 ```
+
+`ReactiveHttpFilter` — for `WebClient`. Add `spring-boot-starter-webflux` yourself; the bean exists only when WebFlux is present.
 
 `SpanManager` — creates/enriches outbound spans with attributes: `peer.service`, HTTP method/URI, response status.
 

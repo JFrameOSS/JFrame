@@ -36,7 +36,7 @@ jframe-core (framework-agnostic)
 ```
 RuntimeException
   └─ JFrameException (base)
-      ├─ HttpException (+ Response.Status from jakarta.ws.rs)
+      ├─ HttpException (+ ApiStatus)
       │   ├─ BadRequestException (400)
       │   ├─ DataNotFoundException (404)
       │   ├─ ResourceNotFoundException (404)
@@ -195,22 +195,18 @@ BaseSearchSpecification<User> spec = new BaseSearchSpecification<>(criteria);
 ## Validation API
 
 ```java
-// Fluent validation
-ValidatorBuilder.create()
-    .that(order.getAmount()).is(greaterThan(0))
-        .otherwise("amount", "must be positive")
-    .that(order.getEmail()).given(order.isNotifyEnabled())
-        .is(notBlank())
-        .otherwise("email", "required when notifications enabled")
-    .validate(); // throws ValidationException if errors
+Validator<Order> validator = (order, result) -> {
+    result.rejectField("amount", order.getAmount())
+        .whenNull()
+        .orWhen(a -> a.signum() <= 0, "must_be_positive");
+    result.rejectValueIf(order.isNotifyEnabled() && order.getEmail() == null, "email", "required");
+};
 
-// With Hamcrest matchers
-HamcrestValidatorBuilder.create()
-    .that(value).is(greaterThan(0)).otherwise("field", "error")
-    .validate();
+validator.validateAndThrow(order); // throws ValidationException if it has errors
 
-// Throw from a ValidationResult you filled yourself
-validationResult.throwIfInvalid(); // throws ValidationException if it has errors
+// Or fill a ValidationResult first, then throw
+ValidationResult result = validator.validate(order);
+result.throwIfInvalid();
 ```
 
 ## Password Masking
@@ -365,7 +361,7 @@ All extend `AbstractGenericFilter` (extends `OncePerRequestFilter`). Toggle with
 
 ## Outbound HTTP Logging
 
-`LoggingClientHttpRequestInterceptor` — `ClientHttpRequestInterceptor` for RestTemplate/WebClient.
+`LoggingClientHttpRequestInterceptor` — `ClientHttpRequestInterceptor` for RestTemplate/RestClient.
 
 ```java
 @Bean
@@ -570,12 +566,14 @@ public RestTemplate restTemplate(HttpFilter httpFilter) {
 }
 
 @Bean
-public WebClient webClient(HttpFilter httpFilter) {
+public WebClient webClient(ReactiveHttpFilter reactiveHttpFilter) {
     return WebClient.builder()
-        .filter(httpFilter.getExchangeFilter("payment-service"))
+        .filter(reactiveHttpFilter.getExchangeFilter("payment-service"))
         .build();
 }
 ```
+
+`ReactiveHttpFilter` — for `WebClient`. Add `spring-boot-starter-webflux` yourself; the bean exists only when WebFlux is present.
 
 `SpanManager` — creates/enriches outbound spans with attributes: `peer.service`, HTTP method/URI, response status.
 

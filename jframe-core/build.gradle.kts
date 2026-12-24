@@ -13,11 +13,6 @@ dependencies {
     // ======= API (transitive to consumers) =======
     api(libs.commons.lang3)
     api(libs.commons.collections4)
-    // Hamcrest is used in public API signatures (FieldRejection, ValidationResult)
-    api(libs.hamcrest)
-
-    // Exposed in public API: HttpException.getHttpStatus() returns Response.Status
-    api(libs.jakarta.wsrs.api)
 
     // ======= COMPILE-ONLY (provided by consumer) =======
     compileOnly(libs.jakarta.persistence.api)
@@ -40,6 +35,7 @@ dependencies {
 
     // ======= TEST =======
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.hamcrest)
     testImplementation(libs.mockito.junit.jupiter)
     testImplementation(libs.jakarta.persistence.api)
     testImplementation(libs.datasource.proxy)

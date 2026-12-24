@@ -31,7 +31,7 @@ JFrame provides structured exception handling, ECS-compliant logging, paginated 
 | ECS-compliant MDC logging (request/transaction ID, duration) | ✅ | ✅ |
 | Request/response body logging with content-type filtering | ✅ | ✅ |
 | Paginated search with type-safe specifications | ✅ | ✅ |
-| Fluent validation with `ValidatorBuilder` | ✅ | ✅ |
+| Fluent validation with `Validator` and `ValidationResult` | ✅ | ✅ |
 | OpenTelemetry auto-tracing (`@Service`, `@Traced`) | ✅ AOP | ✅ CDI interceptor |
 | Build-time `@Traced` injection for `@ApplicationScoped` beans | — | ✅ |
 | Auto-instrumentation (JDBC, HTTP, Kafka, gRPC) | ✅ | ✅ |
@@ -147,6 +147,7 @@ Newest first. See the [migration index](./docs/migration/README.md) for the full
 
 | Version | Guide | What changed |
 |---------|-------|--------------|
+| 2.0.0 | [Lighter Dependencies](./docs/migration/2.0.0-lighter-dependencies.md) | **Breaking** — `ApiStatus` replaces `Response.Status`, predicates replace Hamcrest matchers, Hamcrest, JAX-RS and WebFlux are no longer transitive |
 | 1.9.0 | [Hardening](./docs/migration/1.9.0-hardening.md) | **Breaking** — credential headers masked in outbound logs, `ErrorResponseWriter`/`HttpLogger` signatures, Quarkus `OpenTelemetryConfig` is a `@ConfigMapping` interface |
 | 1.9.0 | [HTTP Client TLS](./docs/migration/1.9.0-http-client-tls.md) | **Breaking** — `HttpClientSSLFactory.createRequestFactory(TlsOptions, int, int)` replaces the boolean signature |
 | 1.8.0 | [Problem Details](./docs/migration/1.8.0-problem-details.md) | **Breaking** — error bodies are RFC 9457 `application/problem+json`; app exception handlers now win over jFrame |

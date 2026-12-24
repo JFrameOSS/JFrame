@@ -100,12 +100,12 @@
  * <pre>
  * // Define your API errors (typically as enum)
  * public enum OrderError implements ApiError {
- * INSUFFICIENT_INVENTORY("ORD-001", "Insufficient inventory", Response.Status.BAD_REQUEST),
- * PAYMENT_FAILED("ORD-002", "Payment processing failed", Response.Status.PAYMENT_REQUIRED);
+ * INSUFFICIENT_INVENTORY("ORD-001", "Insufficient inventory", ApiStatus.BAD_REQUEST),
+ * PAYMENT_FAILED("ORD-002", "Payment processing failed", ApiStatus.PAYMENT_REQUIRED);
  *
  * private final String code;
  * private final String reason;
- * private final Response.Status httpStatus;
+ * private final ApiStatus httpStatus;
  *
  * // implement getErrorCode(), getReason(), and getHttpStatus()
  * }

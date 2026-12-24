@@ -127,11 +127,13 @@ public RestTemplate restTemplate(HttpFilter httpFilter) {
 
 ### WebClient
 
+Add `spring-boot-starter-webflux` to your dependencies. The `ReactiveHttpFilter` bean exists only when WebFlux is present.
+
 ```java
 @Bean
-public WebClient webClient(HttpFilter httpFilter) {
+public WebClient webClient(ReactiveHttpFilter reactiveHttpFilter) {
     return WebClient.builder()
-        .filter(httpFilter.getExchangeFilter("user-service"))
+        .filter(reactiveHttpFilter.getExchangeFilter("user-service"))
         .build();
 }
 ```

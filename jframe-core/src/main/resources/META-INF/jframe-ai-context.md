@@ -7,7 +7,7 @@
 ```
 RuntimeException
   └─ JFrameException (base)
-      ├─ HttpException (+ Response.Status, + errorCode, + errorReason, + ApiError constructor)
+      ├─ HttpException (+ ApiStatus, + errorCode, + errorReason, + ApiError constructor)
       │   ├─ BadRequestException (400)
       │   ├─ ResourceNotFoundException (404)
       │   └─ RateLimitExceededException (429, + limit/remaining/resetDate)
@@ -161,19 +161,18 @@ BaseSearchSpecification<User> spec = new BaseSearchSpecification<>(criteria);
 ## Validation API
 
 ```java
-// Fluent validation
-ValidatorBuilder.create()
-    .that(order.getAmount()).is(greaterThan(0))
-        .otherwise("amount", "must be positive")
-    .that(order.getEmail()).given(order.isNotifyEnabled())
-        .is(notBlank())
-        .otherwise("email", "required when notifications enabled")
-    .validate(); // throws ValidationException if errors
+Validator<Order> validator = (order, result) -> {
+    result.rejectField("amount", order.getAmount())
+        .whenNull()
+        .orWhen(a -> a.signum() <= 0, "must_be_positive");
+    result.rejectValueIf(order.isNotifyEnabled() && order.getEmail() == null, "email", "required");
+};
 
-// With Hamcrest matchers
-HamcrestValidatorBuilder.create()
-    .that(value).is(greaterThan(0)).otherwise("field", "error")
-    .validate();
+validator.validateAndThrow(order); // throws ValidationException if it has errors
+
+// Or fill a ValidationResult first, then throw
+ValidationResult result = validator.validate(order);
+result.throwIfInvalid();
 ```
 
 ## Password Masking

@@ -1,5 +1,6 @@
 package io.github.jframe.tests.spring.negotiation;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.handler.ErrorResponseWriter;
 import io.github.support.ProblemJson;
@@ -16,7 +17,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -166,7 +166,7 @@ public class ProblemContentNegotiationIntegrationTest {
 
         @GetMapping(HANDLER)
         public Map<String, Object> handler() {
-            throw new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT));
+            throw new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT));
         }
     }
 
@@ -186,7 +186,7 @@ public class ProblemContentNegotiationIntegrationTest {
                 ErrorResponseWriter.write(
                     request,
                     response,
-                    new TestApiError("TOKEN_EXPIRED", "Token has expired", Response.Status.UNAUTHORIZED)
+                    new TestApiError("TOKEN_EXPIRED", "Token has expired", ApiStatus.UNAUTHORIZED)
                 );
                 return;
             }

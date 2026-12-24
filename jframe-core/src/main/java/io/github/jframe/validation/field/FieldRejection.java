@@ -2,12 +2,9 @@ package io.github.jframe.validation.field;
 
 import io.github.jframe.validation.ValidationResult;
 
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
-
-import org.hamcrest.Matcher;
-
-import static org.hamcrest.Matchers.nullValue;
 
 /**
  * Reject a field based on a few conditions.
@@ -38,7 +35,6 @@ import static org.hamcrest.Matchers.nullValue;
  *
  * @param <T> The factory of the value to evaluate.
  */
-@SuppressWarnings("PMD.TooManyMethods")
 public class FieldRejection<T> {
 
     public static final String REQUIRED = "required";
@@ -62,15 +58,6 @@ public class FieldRejection<T> {
         this.actual = actual;
     }
 
-    private FieldRejection<T> evaluate(final Matcher<?> matcher, final String code) {
-        if (mustEvaluate && matcher.matches(actual)) {
-            mustEvaluate = false;
-            validationResult.rejectValue(field, code);
-        }
-
-        return this;
-    }
-
     /**
      * Syntactic sugar, allows the use of <code>or().when(...).or().when(...)</code> syntaxis.
      *
@@ -78,29 +65,6 @@ public class FieldRejection<T> {
      */
     public FieldRejection<T> or() {
         return this;
-    }
-
-    /**
-     * Rejects the field when the <code>matcher</code> matches the <code>actual</code> value. This will reject the field with the error
-     * code
-     * <code>invalid</code>.
-     *
-     * @param matcher The matcher to use.
-     * @return The current field rejection.
-     */
-    public FieldRejection<T> or(final Matcher<T> matcher) {
-        return when(matcher);
-    }
-
-    /**
-     * Rejects the field when the <code>matcher</code> matches the <code>actual</code> value. This will reject the field with supplied the
-     * error code <code>code</code>.
-     *
-     * @param matcher The matcher to use.
-     * @return The current field rejection.
-     */
-    public FieldRejection<T> or(final Matcher<T> matcher, final String code) {
-        return when(matcher, code);
     }
 
     /**
@@ -126,27 +90,27 @@ public class FieldRejection<T> {
     }
 
     /**
-     * Rejects the field when the <code>matcher</code> matches the result of the <code>function</code> . This will reject the field with the
-     * error code <code>invalid</code>.
+     * Rejects the field when the <code>predicate</code> matches the result of the <code>function</code>. This will reject the field with
+     * the error code <code>invalid</code>.
      *
-     * @param function The function to apply to the <code>actual</code> value.
-     * @param matcher  The matcher to use against the return value of the <code>function</code>.
+     * @param function  The function to apply to the <code>actual</code> value.
+     * @param predicate The predicate to use against the return value of the <code>function</code>.
      * @return The current field rejection.
      */
-    public <R> FieldRejection<T> or(final Function<T, R> function, final Matcher<R> matcher) {
-        return when(function, matcher, INVALID);
+    public <R> FieldRejection<T> or(final Function<T, R> function, final Predicate<R> predicate) {
+        return when(function, predicate, INVALID);
     }
 
     /**
-     * Rejects the field when the <code>matcher</code> matches the result of the <code>function</code> . This will reject the field with
+     * Rejects the field when the <code>predicate</code> matches the result of the <code>function</code>. This will reject the field with
      * supplied the error code <code>code</code>.
      *
-     * @param function The function to apply to the <code>actual</code> value.
-     * @param matcher  The matcher to use against the return value of the <code>function</code>.
+     * @param function  The function to apply to the <code>actual</code> value.
+     * @param predicate The predicate to use against the return value of the <code>function</code>.
      * @return The current field rejection.
      */
-    public <R> FieldRejection<T> or(final Function<T, R> function, final Matcher<R> matcher, final String code) {
-        return when(function, matcher, code);
+    public <R> FieldRejection<T> or(final Function<T, R> function, final Predicate<R> predicate, final String code) {
+        return when(function, predicate, code);
     }
 
     /**
@@ -167,30 +131,7 @@ public class FieldRejection<T> {
      * @return The current field rejection.
      */
     public FieldRejection<T> whenNull(final String code) {
-        return evaluate(nullValue(), code);
-    }
-
-    /**
-     * Rejects the field when the <code>matcher</code> matches the <code>actual</code> value. This will reject the field with the error
-     * code
-     * <code>invalid</code>.
-     *
-     * @param matcher The matcher to use.
-     * @return The current field rejection.
-     */
-    public FieldRejection<T> when(final Matcher<T> matcher) {
-        return when(matcher, INVALID);
-    }
-
-    /**
-     * Rejects the field when the <code>matcher</code> matches the <code>actual</code> value. This will reject the field with supplied the
-     * error code <code>code</code>.
-     *
-     * @param matcher The matcher to use.
-     * @return The current field rejection.
-     */
-    public FieldRejection<T> when(final Matcher<T> matcher, final String code) {
-        return evaluate(matcher, code);
+        return when(Objects::isNull, code);
     }
 
     /**
@@ -205,27 +146,27 @@ public class FieldRejection<T> {
     }
 
     /**
-     * Rejects the field when the <code>matcher</code> matches the result of the <code>function</code> . This will reject the field with the
-     * error code <code>invalid</code>.
+     * Rejects the field when the <code>predicate</code> matches the result of the <code>function</code>. This will reject the field with
+     * the error code <code>invalid</code>.
      *
-     * @param function The function to apply to the <code>actual</code> value.
-     * @param matcher  The matcher to use against the return value of the <code>function</code>.
+     * @param function  The function to apply to the <code>actual</code> value.
+     * @param predicate The predicate to use against the return value of the <code>function</code>.
      * @return The current field rejection.
      */
-    public <R> FieldRejection<T> when(final Function<T, R> function, final Matcher<R> matcher) {
-        return when(function, matcher, INVALID);
+    public <R> FieldRejection<T> when(final Function<T, R> function, final Predicate<R> predicate) {
+        return when(function, predicate, INVALID);
     }
 
     /**
-     * Rejects the field when the <code>matcher</code> matches the result of the <code>function</code> . This will reject the field with
+     * Rejects the field when the <code>predicate</code> matches the result of the <code>function</code>. This will reject the field with
      * supplied the error code <code>code</code>.
      *
-     * @param function The function to apply to the <code>actual</code> value.
-     * @param matcher  The matcher to use against the return value of the <code>function</code>.
+     * @param function  The function to apply to the <code>actual</code> value.
+     * @param predicate The predicate to use against the return value of the <code>function</code>.
      * @return The current field rejection.
      */
-    public <R> FieldRejection<T> when(final Function<T, R> function, final Matcher<R> matcher, final String code) {
-        return when(value -> matcher.matches(function.apply(value)), code);
+    public <R> FieldRejection<T> when(final Function<T, R> function, final Predicate<R> predicate, final String code) {
+        return when(value -> predicate.test(function.apply(value)), code);
     }
 
     /**
@@ -242,29 +183,6 @@ public class FieldRejection<T> {
         }
 
         return this;
-    }
-
-    /**
-     * Rejects the field when the <code>matcher</code> matches the <code>actual</code> value. This will reject the field with the error
-     * code
-     * <code>invalid</code>.
-     *
-     * @param matcher The matcher to use.
-     * @return The current field rejection.
-     */
-    public FieldRejection<T> orWhen(final Matcher<T> matcher) {
-        return when(matcher);
-    }
-
-    /**
-     * Rejects the field when the <code>matcher</code> matches the <code>actual</code> value. This will reject the field with supplied the
-     * error code <code>code</code>.
-     *
-     * @param matcher The matcher to use.
-     * @return The current field rejection.
-     */
-    public FieldRejection<T> orWhen(final Matcher<T> matcher, final String code) {
-        return when(matcher, code);
     }
 
     /**
@@ -290,26 +208,26 @@ public class FieldRejection<T> {
     }
 
     /**
-     * Rejects the field when the <code>matcher</code> matches the result of the <code>function</code> . This will reject the field with the
-     * error code <code>invalid</code>.
+     * Rejects the field when the <code>predicate</code> matches the result of the <code>function</code>. This will reject the field with
+     * the error code <code>invalid</code>.
      *
-     * @param function The function to apply to the <code>actual</code> value.
-     * @param matcher  The matcher to use against the return value of the <code>function</code>.
+     * @param function  The function to apply to the <code>actual</code> value.
+     * @param predicate The predicate to use against the return value of the <code>function</code>.
      * @return The current field rejection.
      */
-    public <R> FieldRejection<T> orWhen(final Function<T, R> function, final Matcher<R> matcher) {
-        return when(function, matcher, INVALID);
+    public <R> FieldRejection<T> orWhen(final Function<T, R> function, final Predicate<R> predicate) {
+        return when(function, predicate, INVALID);
     }
 
     /**
-     * Rejects the field when the <code>matcher</code> matches the result of the <code>function</code> . This will reject the field with
+     * Rejects the field when the <code>predicate</code> matches the result of the <code>function</code>. This will reject the field with
      * supplied the error code <code>code</code>.
      *
-     * @param function The function to apply to the <code>actual</code> value.
-     * @param matcher  The matcher to use against the return value of the <code>function</code>.
+     * @param function  The function to apply to the <code>actual</code> value.
+     * @param predicate The predicate to use against the return value of the <code>function</code>.
      * @return The current field rejection.
      */
-    public <R> FieldRejection<T> orWhen(final Function<T, R> function, final Matcher<R> matcher, final String code) {
-        return when(function, matcher, code);
+    public <R> FieldRejection<T> orWhen(final Function<T, R> function, final Predicate<R> predicate, final String code) {
+        return when(function, predicate, code);
     }
 }

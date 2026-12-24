@@ -2,6 +2,12 @@
 
 Every breaking or behaviour-changing release has a guide. Read the guides for each version between the one you are on and the one you are moving to, oldest first.
 
+## 2.0.0
+
+| Guide | What changed |
+|-------|--------------|
+| [Lighter Dependencies](./2.0.0-lighter-dependencies.md) | `Response.Status` replaced by `ApiStatus`; validation takes `Predicate` instead of Hamcrest matchers; Hamcrest, JAX-RS and WebFlux are no longer transitive; `WebClient` support moved to `ReactiveHttpFilter` and `ReactiveHttpLogger` |
+
 ## 1.9.0
 
 | Guide | What changed |
