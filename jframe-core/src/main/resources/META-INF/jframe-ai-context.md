@@ -103,6 +103,30 @@ Type-safe, framework-agnostic search criteria system.
 | `MULTI_NUMERIC` | `MultiNumericField` | `IN (numbers)` | No |
 | `NUMERIC_RANGE` | `NumericRangeField` | `>= from AND/OR <= to` | No |
 | `NULL_CHECK` | `NullCheckField` | `IS NOT NULL` (true) / `IS NULL` (false) | No |
+| `UUID` | `UuidField` | `= uuid` (full 36 characters) | `!value` prefix (or null) |
+| `DECIMAL` | `DecimalField` | `= decimal` (no exponent) | `!value` prefix (or null) |
+| `CUSTOM` | `CustomField` | Defined by the `SearchFilter` | Defined by the filter |
+
+UUID and DECIMAL read `textValue` and accept dotted join paths. DECIMAL: optional sign, digits on both sides of any point.
+
+**Custom filters** (in an `AbstractSearchMetaData` subclass; column is for sorting only):
+
+```java
+addField("name", "lastName", input -> {
+    final String value = input.getTextValue();
+    if (value == null || value.isBlank()) {
+        throw new InvalidFieldValueException("Missing name", value);
+    }
+    return (root, query, builder) -> builder.or(
+        builder.equal(root.get("firstName"), value),
+        builder.equal(root.get("lastName"), value));
+}, true);
+```
+
+- `SearchFilter.parse` never returns `null`; `SearchPredicate.toPredicate` may return `null` for no filter. Captured values must be serialisable.
+- A field registered without a filter or search type is silently ignored.
+- Malformed values are rejected by default. `ignoreMalformed(fields...)` / `ignoreBlank(fields...)` skip the filter instead; call after `addField`, else `IllegalArgumentException`. One bad list entry skips the whole filter.
+- **Warning:** skipping a filter widens the results. Never use these on fields that restrict access.
 
 ### DTOs (REST API)
 

@@ -266,17 +266,20 @@ The client sends a `SortablePageInput` as JSON:
 | `MULTI_NUMERIC` | — | ✅ (parsed as integers) | — | — | — |
 | `NUMERIC_RANGE` | — | — | — | ✅ (both nullable) | — |
 | `NULL_CHECK` | ✅ (`true` = not null, `false` = null) | — | — | — | — |
+| `UUID` | ✅ (full 36 characters) | — | — | — | — |
+| `DECIMAL` | ✅ (plain notation) | — | — | — | — |
+| `CUSTOM` | Read by the filter | Read by the filter | Read by the filter | Read by the filter | Read by the filter |
 | `DATE` | — | — | ✅ | — | — |
 
 ### Inverse search
 
-Prefix any `textValue` with `!` to negate the predicate:
+Prefix `textValue` with `!` to negate a `TEXT`, `ENUM`, `NUMERIC`, `UUID` or `DECIMAL` predicate:
 
 ```json
 { "fieldName": "role", "textValue": "!DISABLED" }
 ```
 
-Generates `role != 'DISABLED'` instead of `role = 'DISABLED'`.
+Generates `role != 'DISABLED' OR role IS NULL` instead of `role = 'DISABLED'`.
 
 ## Response format
 
@@ -297,7 +300,7 @@ Generates `role != 'DISABLED'` instead of `role = 'DISABLED'`.
 
 ## Search types reference
 
-Same types as Spring — see [Search types reference](./spring-jpa.md#search-types-reference).
+Same types as Spring — see [Search types reference](./spring-jpa.md#search-types-reference), including [Custom filters](./spring-jpa.md#custom-filters) and [Skipping filters](./spring-jpa.md#skipping-filters).
 
 ## Sort adapter
 

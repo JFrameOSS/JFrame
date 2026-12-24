@@ -33,6 +33,8 @@ public class UserSearchMetaData extends AbstractSortSearchMetaData {
 }
 ```
 
+Custom filters: `addField(field, column, SearchFilter, sortable)`; see the core AI context (never `ignoreMalformed`/`ignoreBlank` access-restricting fields).
+
 **Methods:**
 - `toSearchCriteria(List<SearchInput>)` → `List<SearchCriterium>`
 - `toSort(List<SortableColumn>)` → Spring `Sort`

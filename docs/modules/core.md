@@ -211,7 +211,7 @@ All classes in `io.github.jframe.datasource.search.fields` are `final`.
 | Multi-column fuzzy | `MultiColumnFuzzyField` | `col1 LIKE %?% ESCAPE '\' OR col2 LIKE %?% ESCAPE '\'` |
 | Numeric | `NumericField` | `= ?` |
 | Boolean | `BooleanField` | `= ?` |
-| Date | `DateField` | `BETWEEN ? AND ?` |
+| Date | `DateField` | `>= ? AND/OR <= ?` |
 | Enum | `EnumField` | `= ?` |
 | Multi enum | `MultiEnumField` | `IN (...)` |
 

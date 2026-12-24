@@ -3,7 +3,9 @@ package io.github.jframe.datasource.search.model;
 import io.github.jframe.datasource.search.SearchSpecification;
 import io.github.jframe.datasource.search.SearchType;
 import io.github.jframe.datasource.search.fields.BooleanField;
+import io.github.jframe.datasource.search.fields.CustomField;
 import io.github.jframe.datasource.search.fields.DateField;
+import io.github.jframe.datasource.search.fields.DecimalField;
 import io.github.jframe.datasource.search.fields.EnumField;
 import io.github.jframe.datasource.search.fields.FuzzyTextField;
 import io.github.jframe.datasource.search.fields.MultiColumnFuzzyField;
@@ -15,6 +17,7 @@ import io.github.jframe.datasource.search.fields.NullCheckField;
 import io.github.jframe.datasource.search.fields.NumericField;
 import io.github.jframe.datasource.search.fields.NumericRangeField;
 import io.github.jframe.datasource.search.fields.TextField;
+import io.github.jframe.datasource.search.fields.UuidField;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -49,6 +52,7 @@ import static io.github.jframe.util.constants.Constants.Characters.PERCENTAGE;
 @RequiredArgsConstructor
 @SuppressWarnings(
     {
+        "ClassFanOutComplexity",
         "PMD.CouplingBetweenObjects",
         "PMD.ExcessiveImports"
     }
@@ -84,7 +88,7 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
 
         final List<Predicate> searchPredicates = new ArrayList<>();
         for (final SearchCriterium crit : searchCriteria) {
-            addPredicates(root, builder, searchPredicates, crit);
+            addPredicates(root, query, builder, searchPredicates, crit);
         }
 
         return builder.and(searchPredicates.toArray(new Predicate[0]));
@@ -97,9 +101,10 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
             "PMD.NcssCount"
         }
     )
-    private void addPredicates(final Root<T> root, final CriteriaBuilder cb, final List<Predicate> predicates, final SearchCriterium crit) {
+    private void addPredicates(final Root<T> root, final CriteriaQuery<?> query, final CriteriaBuilder cb,
+        final List<Predicate> predicates, final SearchCriterium crit) {
         Path<String> path = null;
-        if (crit.getSearchType() != SearchType.MULTI_COLUMN_FUZZY) {
+        if (crit.getSearchType() != SearchType.MULTI_COLUMN_FUZZY && crit.getSearchType() != SearchType.CUSTOM) {
             path = getColumnPath(root, crit.getColumnName());
         }
 
@@ -108,15 +113,7 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
                 // no-op
             }
             case DATE -> addDateCriteria(root, cb, predicates, (DateField) crit);
-            case NUMERIC -> {
-                final NumericField f = (NumericField) crit;
-                final Predicate equal = cb.equal(path, f.getValue());
-                if (f.isInverse()) {
-                    predicates.add(cb.or(cb.not(equal), cb.isNull(path)));
-                } else {
-                    predicates.add(equal);
-                }
-            }
+            case NUMERIC -> addEqualCriteria(cb, predicates, path, ((NumericField) crit).getValue(), crit.isInverse());
             case BOOLEAN -> {
                 final BooleanField f = (BooleanField) crit;
                 predicates.add(cb.equal(path, f.isValue()));
@@ -125,28 +122,12 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
                 final NullCheckField f = (NullCheckField) crit;
                 predicates.add(f.isValue() ? cb.isNotNull(path) : cb.isNull(path));
             }
-            case ENUM -> {
-                final EnumField f = (EnumField) crit;
-                final Predicate equal = cb.equal(path, f.getEnum());
-                if (f.isInverse()) {
-                    predicates.add(cb.or(cb.not(equal), cb.isNull(path)));
-                } else {
-                    predicates.add(equal);
-                }
-            }
+            case ENUM -> addEqualCriteria(cb, predicates, path, ((EnumField) crit).getEnum(), crit.isInverse());
             case MULTI_ENUM -> {
                 final MultiEnumField f = (MultiEnumField) crit;
                 predicates.add(path.in(f.getEnums()));
             }
-            case TEXT -> {
-                final TextField f = (TextField) crit;
-                final Predicate equal = cb.equal(path, f.getValue());
-                if (f.isInverse()) {
-                    predicates.add(cb.or(cb.not(equal), cb.isNull(path)));
-                } else {
-                    predicates.add(equal);
-                }
-            }
+            case TEXT -> addEqualCriteria(cb, predicates, path, ((TextField) crit).getValue(), crit.isInverse());
             case MULTI_TEXT -> {
                 final MultiTextField f = (MultiTextField) crit;
                 predicates.add(path.in(f.getValues()));
@@ -190,6 +171,14 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
 
                 predicates.add(cb.and(termPredicates.toArray(new Predicate[0])));
             }
+            case UUID -> addEqualCriteria(cb, predicates, path, ((UuidField) crit).getValue(), crit.isInverse());
+            case DECIMAL -> addEqualCriteria(cb, predicates, path, ((DecimalField) crit).getValue(), crit.isInverse());
+            case CUSTOM -> {
+                final Predicate custom = ((CustomField) crit).getSearchPredicate().toPredicate(root, query, cb);
+                if (custom != null) {
+                    predicates.add(custom);
+                }
+            }
         }
     }
 
@@ -216,6 +205,12 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
         } else {
             return root.get(columnName);
         }
+    }
+
+    private static void addEqualCriteria(final CriteriaBuilder cb, final List<Predicate> predicates, final Path<?> path,
+        final Object value, final boolean inverse) {
+        final Predicate equal = cb.equal(path, value);
+        predicates.add(inverse ? cb.or(cb.not(equal), cb.isNull(path)) : equal);
     }
 
     private void addNumericRangeCriteria(final Root<T> root, final CriteriaBuilder cb, final List<Predicate> predicates,
