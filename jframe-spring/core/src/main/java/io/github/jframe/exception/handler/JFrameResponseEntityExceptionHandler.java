@@ -14,8 +14,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import java.time.Instant;
-
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.Ordered;
@@ -34,7 +32,6 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import static io.github.jframe.util.constants.Constants.Headers.*;
 import static org.springframework.http.HttpStatus.*;
 
 /**
@@ -108,18 +105,9 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
     )
     public ResponseEntity<RateLimitErrorResponseResource> handleRateLimitExceeded(final RateLimitExceededException exception,
         final WebRequest request) {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(X_RATELIMIT_LIMIT, String.valueOf(exception.getLimit()));
-        headers.add(X_RATELIMIT_REMAINING, String.valueOf(exception.getRemaining()));
-        if (exception.getResetDate() != null) {
-            headers.add(X_RATELIMIT_RESET, exception.getResetDate().toString());
-        }
-        exception.retryAfterSeconds(Instant.now())
-            .ifPresent(seconds -> headers.add(HttpHeaders.RETRY_AFTER, String.valueOf(seconds)));
-
         return ResponseEntity
             .status(TOO_MANY_REQUESTS)
-            .headers(headers)
+            .headers(RateLimitHeaders.of(exception))
             .contentType(mediaType(request))
             .body(errorResponseEntityBuilder.buildErrorResponseBody(exception, TOO_MANY_REQUESTS, request));
     }

@@ -4,10 +4,12 @@ import io.github.jframe.exception.ApiError;
 import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.JFrameErrorCode;
+import io.github.jframe.exception.core.RateLimitExceededException;
 import io.github.jframe.exception.core.ValidationException;
 import io.github.jframe.exception.factory.ErrorResponseEntityBuilder;
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.jframe.exception.resource.ProblemDetails;
+import io.github.jframe.exception.resource.RateLimitErrorResponseResource;
 import io.github.jframe.exception.resource.ValidationErrorResponseResource;
 import lombok.experimental.UtilityClass;
 import tools.jackson.databind.ObjectMapper;
@@ -53,6 +55,8 @@ public class ErrorResponseWriter {
     /**
      * Writes a Problem Details error response from an {@link HttpException}; the cause is never exposed.
      *
+     * <p>A {@link RateLimitExceededException} also sets the rate limit headers.
+     *
      * @param request   the HTTP request
      * @param response  the HTTP response to write to
      * @param exception the exception providing status, code and reason
@@ -62,7 +66,7 @@ public class ErrorResponseWriter {
         final HttpServletRequest request,
         final HttpServletResponse response,
         final HttpException exception) throws IOException {
-        final ErrorResponseResource fallback = new ErrorResponseResource();
+        final ErrorResponseResource fallback = createFallback(exception);
         fallback.setError(new SimpleApiError(exception.getErrorCode(), exception.getErrorReason(), exception.getHttpStatus()));
         render(request, response, exception, HttpStatus.valueOf(exception.getHttpStatus().getStatusCode()), fallback);
     }
@@ -82,6 +86,17 @@ public class ErrorResponseWriter {
         final ErrorResponseResource fallback = new ValidationErrorResponseResource(exception);
         fallback.setError(JFrameErrorCode.VALIDATION_ERROR);
         render(request, response, exception, HttpStatus.BAD_REQUEST, fallback);
+    }
+
+    private static ErrorResponseResource createFallback(final HttpException exception) {
+        if (exception instanceof final RateLimitExceededException rateLimitException) {
+            final RateLimitErrorResponseResource resource = new RateLimitErrorResponseResource(rateLimitException);
+            resource.setLimit(rateLimitException.getLimit());
+            resource.setRemaining(rateLimitException.getRemaining());
+            resource.setResetDate(rateLimitException.getResetDate());
+            return resource;
+        }
+        return new ErrorResponseResource();
     }
 
     /** Builds the body via jFrame's builder when available, otherwise uses {@code fallback}. */
@@ -106,6 +121,9 @@ public class ErrorResponseWriter {
         }
 
         response.setStatus(status.value());
+        if (exception instanceof final RateLimitExceededException rateLimitException) {
+            RateLimitHeaders.of(rateLimitException).toSingleValueMap().forEach(response::setHeader);
+        }
         final String accept = String.join(",", Collections.list(request.getHeaders(HttpHeaders.ACCEPT)));
         response.setContentType(ProblemDetails.negotiateMediaType(accept.isEmpty() ? null : accept));
         mapper.writeValue(response.getOutputStream(), resource);

@@ -14,6 +14,7 @@ import io.github.support.fixtures.TestApiError;
 
 import java.lang.reflect.Method;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,6 +24,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -186,6 +189,63 @@ public class ErrorResponseWriterTest {
         assertThat(body, hasKey("resetDate"));
     }
 
+    @ParameterizedTest(name = "application context={0}")
+    @ValueSource(
+        booleans = {
+            true,
+            false
+        }
+    )
+    @DisplayName("Should send rate-limit headers and members for an exception typed as HttpException")
+    public void shouldSendRateLimitHeadersAndMembers(final boolean withApplicationContext) throws Exception {
+        // Given: A rate limit resetting in one minute, and a response with outdated rate-limit headers
+        final OffsetDateTime resetDate = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(1);
+        final HttpException exception = new RateLimitExceededException(100, 3, resetDate);
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        List.of("X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After")
+            .forEach(name -> response.addHeader(name, "outdated"));
+
+        // When: Writing the exception
+        ErrorResponseWriter.write(aRequest(withApplicationContext), response, exception);
+
+        // Then: 429 with one current value per header
+        assertThat(response.getStatus(), is(429));
+        assertThat(response.getHeaders("X-RateLimit-Limit"), contains("100"));
+        assertThat(response.getHeaders("X-RateLimit-Remaining"), contains("3"));
+        assertThat(response.getHeaders("X-RateLimit-Reset"), contains(resetDate.toString()));
+        assertThat(response.getHeaders("Retry-After"), hasSize(1));
+        assertThat(Long.parseLong(response.getHeader("Retry-After")), is(both(greaterThan(30L)).and(lessThanOrEqualTo(60L))));
+
+        // And: The body carries the same limits
+        final Map<String, Object> body = ProblemJson.parse(response.getContentAsString());
+        assertThat(body, hasEntry("errorCode", "RATE_LIMIT_EXCEEDED"));
+        assertThat(body, hasEntry("limit", 100));
+        assertThat(body, hasEntry("remaining", 3));
+        assertThat(OffsetDateTime.parse((String) body.get("resetDate")).toInstant(), is(resetDate.toInstant()));
+    }
+
+    @ParameterizedTest(name = "application context={0}")
+    @ValueSource(
+        booleans = {
+            true,
+            false
+        }
+    )
+    @DisplayName("Should leave out the reset headers without a reset date")
+    public void shouldLeaveOutResetHeadersWithoutResetDate(final boolean withApplicationContext) throws Exception {
+        // Given: A rate limit without a reset date
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // When: Writing the exception
+        ErrorResponseWriter.write(aRequest(withApplicationContext), response, new RateLimitExceededException(100, 0, null));
+
+        // Then: Only the limit and remaining headers are sent
+        assertThat(response.getHeader("X-RateLimit-Limit"), is("100"));
+        assertThat(response.getHeader("X-RateLimit-Remaining"), is("0"));
+        assertThat(response.containsHeader("X-RateLimit-Reset"), is(false));
+        assertThat(response.containsHeader("Retry-After"), is(false));
+    }
+
     @Test
     @DisplayName("Should preserve validation errors when writing ValidationException")
     public void shouldPreserveValidationErrorsWhenWritingValidationException() throws Exception {
@@ -263,5 +323,11 @@ public class ErrorResponseWriterTest {
 
         // Then: Not deprecated
         assertThat(deprecated, is(nullValue()));
+    }
+
+    private MockHttpServletRequest aRequest(final boolean withApplicationContext) {
+        return withApplicationContext
+            ? new MockHttpServletRequest(webApplicationContext.getServletContext(), "GET", "/api/orders")
+            : new MockHttpServletRequest("GET", "/api/orders");
     }
 }
