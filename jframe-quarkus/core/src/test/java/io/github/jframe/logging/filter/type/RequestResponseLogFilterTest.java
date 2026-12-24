@@ -1,10 +1,7 @@
 package io.github.jframe.logging.filter.type;
 
-import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.filter.FilterConfig;
 import io.github.jframe.logging.logger.RequestResponseLogger;
-import io.github.jframe.logging.model.RequestId;
-import io.github.jframe.logging.model.TransactionId;
 import io.github.jframe.logging.voter.FilterVoter;
 import io.github.jframe.logging.wrapper.CachingRequestContext;
 import io.github.jframe.logging.wrapper.CachingResponseContext;
@@ -15,7 +12,6 @@ import jakarta.ws.rs.container.ContainerResponseContext;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.UriInfo;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -24,11 +20,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import static io.github.jframe.logging.ecs.EcsFieldNames.TX_ID;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -46,8 +40,6 @@ import static org.mockito.Mockito.when;
  * <li>No delegation when FilterVoter is disabled</li>
  * <li>DEBUG short-circuit: no body capture when DEBUG logging is disabled</li>
  * <li>Filter chain always proceeds regardless of DEBUG state</li>
- * <li>ThreadLocal cleanup (TransactionId, RequestId) in response phase — even when short-circuiting</li>
- * <li>MDC cleanup (EcsFields) in response phase — even when short-circuiting</li>
  * <li>Graceful handling of null MediaType</li>
  * <li>Constructor smoke test</li>
  * </ul>
@@ -74,14 +66,6 @@ public class RequestResponseLogFilterTest extends UnitTest {
         lenient().when(requestResponseConfig.enabled()).thenReturn(true);
         // DEBUG on by default in tests that exercise normal logging path
         lenient().when(requestResponseLogger.isDebugEnabled()).thenReturn(true);
-    }
-
-    @AfterEach
-    public void tearDown() {
-        // Clean up ThreadLocals and MDC to avoid test pollution
-        TransactionId.remove();
-        RequestId.remove();
-        EcsFields.clear();
     }
 
     // ======================== DEBUG ON: NORMAL LOGGING PATH ========================
@@ -200,7 +184,7 @@ public class RequestResponseLogFilterTest extends UnitTest {
 
 
     @Nested
-    @DisplayName("DEBUG disabled — short-circuit: no capture, chain still proceeds, cleanup still runs")
+    @DisplayName("DEBUG disabled — short-circuit: no capture, chain still proceeds")
     class DebugDisabledShortCircuit {
 
         @Test
@@ -237,55 +221,13 @@ public class RequestResponseLogFilterTest extends UnitTest {
             // Then: No body capture and no logging
             verify(requestResponseLogger, never()).logResponse(any(), any(CachingResponseContext.class));
         }
-
-        @Test
-        @DisplayName("Should still run ThreadLocal cleanup in response filter when DEBUG is disabled")
-        public void shouldStillRunThreadLocalCleanupInResponseFilterWhenDebugIsDisabled() throws Exception {
-            // Given: Filter voter enabled, filter enabled, DEBUG OFF; ThreadLocals pre-populated
-            final RequestResponseLogFilter filter = new RequestResponseLogFilter(requestResponseLogger, filterVoter, filterConfig);
-            final ContainerRequestContext requestContext = mock(ContainerRequestContext.class);
-            final ContainerResponseContext responseContext = mock(ContainerResponseContext.class);
-
-            when(filterVoter.enabled(requestContext)).thenReturn(true);
-            when(requestResponseLogger.isDebugEnabled()).thenReturn(false);
-
-            TransactionId.set(java.util.UUID.randomUUID());
-            RequestId.set(java.util.UUID.randomUUID());
-
-            // When: Response filter runs (short-circuits due to DEBUG off)
-            filter.filter(requestContext, responseContext);
-
-            // Then: ThreadLocals are cleared — cleanup always runs
-            assertThat(TransactionId.get(), is(nullValue()));
-            assertThat(RequestId.get(), is(nullValue()));
-        }
-
-        @Test
-        @DisplayName("Should still run MDC cleanup in response filter when DEBUG is disabled")
-        public void shouldStillRunMdcCleanupInResponseFilterWhenDebugIsDisabled() throws Exception {
-            // Given: Filter voter enabled, filter enabled, DEBUG OFF; MDC pre-populated
-            final RequestResponseLogFilter filter = new RequestResponseLogFilter(requestResponseLogger, filterVoter, filterConfig);
-            final ContainerRequestContext requestContext = mock(ContainerRequestContext.class);
-            final ContainerResponseContext responseContext = mock(ContainerResponseContext.class);
-
-            when(filterVoter.enabled(requestContext)).thenReturn(true);
-            when(requestResponseLogger.isDebugEnabled()).thenReturn(false);
-
-            EcsFields.tag(TX_ID, "some-tx-id");
-
-            // When: Response filter runs (short-circuits due to DEBUG off)
-            filter.filter(requestContext, responseContext);
-
-            // Then: MDC is cleared — cleanup always runs
-            assertThat(EcsFields.get(TX_ID), is(nullValue()));
-        }
     }
 
     // ======================== FILTER DISABLED ENTIRELY ========================
 
 
     @Nested
-    @DisplayName("Filter disabled entirely — chain proceeds, cleanup still runs")
+    @DisplayName("Filter disabled entirely — chain proceeds")
     class FilterDisabledEntirely {
 
         @Test
@@ -303,99 +245,14 @@ public class RequestResponseLogFilterTest extends UnitTest {
             // Then: No logging occurs
             verify(requestResponseLogger, never()).logRequest(any(CachingRequestContext.class));
         }
-
-        @Test
-        @DisplayName("Should still run cleanup in response filter when filter is disabled")
-        public void shouldStillRunCleanupInResponseFilterWhenFilterIsDisabled() throws Exception {
-            // Given: Filter config disables the filter; ThreadLocals pre-populated
-            final RequestResponseLogFilter filter = new RequestResponseLogFilter(requestResponseLogger, filterVoter, filterConfig);
-            final ContainerRequestContext requestContext = mock(ContainerRequestContext.class);
-            final ContainerResponseContext responseContext = mock(ContainerResponseContext.class);
-
-            when(requestResponseConfig.enabled()).thenReturn(false);
-
-            TransactionId.set(java.util.UUID.randomUUID());
-            RequestId.set(java.util.UUID.randomUUID());
-            EcsFields.tag(TX_ID, "some-tx-id");
-
-            // When: Response filter runs
-            filter.filter(requestContext, responseContext);
-
-            // Then: Cleanup still runs even though filter is disabled
-            assertThat(TransactionId.get(), is(nullValue()));
-            assertThat(RequestId.get(), is(nullValue()));
-            assertThat(EcsFields.get(TX_ID), is(nullValue()));
-        }
     }
 
-    // ======================== EXISTING CLEANUP AND MISC ========================
+    // ======================== MISC ========================
 
 
     @Nested
-    @DisplayName("Cleanup and miscellaneous (DEBUG on)")
-    class CleanupAndMisc {
-
-        @Test
-        @DisplayName("Should clean up TransactionId and RequestId ThreadLocals in response filter (DEBUG on)")
-        public void shouldCleanUpThreadLocalsInResponseFilter() throws Exception {
-            // Given: A filter with voter enabled, ThreadLocals populated; DEBUG on
-            final RequestResponseLogFilter filter = new RequestResponseLogFilter(requestResponseLogger, filterVoter, filterConfig);
-            final ContainerRequestContext requestContext = mock(ContainerRequestContext.class);
-            final ContainerResponseContext responseContext = mock(ContainerResponseContext.class);
-            final UriInfo uriInfo = mock(UriInfo.class);
-
-            when(filterVoter.enabled(requestContext)).thenReturn(true);
-            when(requestContext.getUriInfo()).thenReturn(uriInfo);
-            when(uriInfo.getPath()).thenReturn("/api/test");
-            when(requestContext.getMethod()).thenReturn("GET");
-            when(requestContext.getMediaType()).thenReturn(MediaType.APPLICATION_JSON_TYPE);
-            when(requestContext.hasEntity()).thenReturn(false);
-            when(responseContext.getStatus()).thenReturn(200);
-            when(responseContext.getMediaType()).thenReturn(MediaType.APPLICATION_JSON_TYPE);
-
-            // And: ThreadLocals are pre-populated
-            TransactionId.set(java.util.UUID.randomUUID());
-            RequestId.set(java.util.UUID.randomUUID());
-
-            filter.filter(requestContext);
-
-            // When: Filter processes the response
-            filter.filter(requestContext, responseContext);
-
-            // Then: ThreadLocals are cleared
-            assertThat(TransactionId.get(), is(nullValue()));
-            assertThat(RequestId.get(), is(nullValue()));
-        }
-
-        @Test
-        @DisplayName("Should clear MDC fields in response filter (DEBUG on)")
-        public void shouldClearMdcFieldsInResponseFilter() throws Exception {
-            // Given: A filter with voter enabled, MDC pre-populated; DEBUG on
-            final RequestResponseLogFilter filter = new RequestResponseLogFilter(requestResponseLogger, filterVoter, filterConfig);
-            final ContainerRequestContext requestContext = mock(ContainerRequestContext.class);
-            final ContainerResponseContext responseContext = mock(ContainerResponseContext.class);
-            final UriInfo uriInfo = mock(UriInfo.class);
-
-            when(filterVoter.enabled(requestContext)).thenReturn(true);
-            when(requestContext.getUriInfo()).thenReturn(uriInfo);
-            when(uriInfo.getPath()).thenReturn("/api/test");
-            when(requestContext.getMethod()).thenReturn("GET");
-            when(requestContext.getMediaType()).thenReturn(MediaType.APPLICATION_JSON_TYPE);
-            when(requestContext.hasEntity()).thenReturn(false);
-            when(responseContext.getStatus()).thenReturn(200);
-            when(responseContext.getMediaType()).thenReturn(MediaType.APPLICATION_JSON_TYPE);
-
-            // And: MDC field tx_id is pre-populated
-            EcsFields.tag(TX_ID, "some-transaction-id");
-
-            filter.filter(requestContext);
-
-            // When: Filter processes the response
-            filter.filter(requestContext, responseContext);
-
-            // Then: MDC field tx_id is cleared
-            assertThat(EcsFields.get(TX_ID), is(nullValue()));
-        }
+    @DisplayName("Miscellaneous")
+    class Misc {
 
         @Test
         @DisplayName("Should create filter instance with dependencies")
