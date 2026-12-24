@@ -38,6 +38,8 @@ jframe:
     fields-to-mask:
       - password
       - keyPassphrase
+      - client_secret
+      - secret
     filters:
       request-id:
         enabled: false

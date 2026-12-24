@@ -41,7 +41,7 @@ public class MediaTypeVoter {
             log.trace("Type '{}' contains '{}': '{}'.", allowedType, mediaType, includes);
             matches |= includes;
         }
-        log.debug("Media type '{}' does not match, since it is not configured.", mediaType);
+        log.debug("Media type '{}' {} a configured content type.", mediaType, matches ? "matches" : "does not match");
         return matches;
     }
 
