@@ -255,6 +255,26 @@ guard.verify(host, addresses);                                            // the
 - Invalid range (incl. host bits set) → `IllegalArgumentException` at creation. Allow `127.0.0.1/32` and `::1/128` separately.
 - Any refused address, or none, refuses the host: `OutboundAddressRefusedException extends UnknownHostException`; names the host, not the resolved address.
 
+### Encryption key ring
+
+`EncryptionKeyRing` (no Spring needed) — encrypts text stored in a database; rotates keys without losing old data.
+
+```java
+EncryptionKeyRing keyRing = EncryptionKeyRing.builder("k2", currentKey) // encrypts new values
+    .olderKey("k1", olderKey)                                           // decrypts only
+    .legacyKey(legacyKey)                                               // optional: values without a key id
+    .build();
+String stored = keyRing.encrypt("secret");                              // k2:<Base64>
+String text = keyRing.decrypt(stored);
+```
+
+- **Limits:** value not tied to row or column (database write access can copy it elsewhere); text length visible; rotate well before 2^32 encryptions per key; `null` not accepted.
+- Format: `<keyId>:<Base64 of 12-byte nonce + ciphertext + 16-byte tag>`, AES-GCM, key id authenticated. Column: `keyId length + 1 + 4 × ⌈(UTF-8 bytes + 28) / 3⌉`.
+- Keys: 16, 24 or 32 random bytes, not passwords. Key ids: 1–32 letters, digits, `_` or `-`. Legacy values: Base64 of nonce, ciphertext, tag; no authenticated data.
+- Rotate: (several instances: first deploy new key as older everywhere) → make it current, previous as older → re-encrypt → remove older key. Remove legacy key once all is re-encrypted.
+- Failed decryption → `DecryptionException` (message never includes value, key id or key material); invalid configuration (bad or reused key id, bad key, second legacy key) → `IllegalArgumentException` at creation.
+- Not provided: key loading or storage, bulk re-encryption, JPA converter.
+
 ## SQL Logging Control
 
 ```java

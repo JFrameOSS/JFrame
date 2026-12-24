@@ -325,6 +325,55 @@ A second lookup, such as connecting by host name, defeats the check. Verify ever
 
 With Spring, see [Guarding outbound addresses](spring-otlp.md#guarding-outbound-addresses).
 
+## Encryption key ring
+
+`EncryptionKeyRing` (`io.github.jframe.security`) encrypts text stored in a database and lets you rotate keys without losing old data. It is immutable, thread-safe and needs no Spring.
+
+```java
+EncryptionKeyRing keyRing = EncryptionKeyRing.builder("k2", currentKey) // encrypts new values
+    .olderKey("k1", olderKey)                                           // decrypts only
+    .legacyKey(legacyKey)                                               // decrypts values without a key id
+    .build();
+
+String stored = keyRing.encrypt("secret"); // k2:<Base64>
+String text = keyRing.decrypt(stored);
+```
+
+**Limits:** a value is not tied to its row or column, so anyone with database write access can copy it elsewhere and it still decrypts. Text length is visible. Rotate well before 2^32 encryptions with one key. `null` is not accepted.
+
+- **Stored format:** `<keyId>:<Base64 of 12-byte nonce + ciphertext + 16-byte tag>`, AES-GCM with the key id authenticated.
+- **Column size:** `keyId length + 1 + 4 × ⌈(n + 28) / 3⌉` characters, where `n` is the text length in UTF-8 bytes. A 2-character key id and 100 ASCII characters need 175.
+- **Keys** are 16, 24 or 32 random bytes, not passwords. Key ids are 1 to 32 letters, digits, `_` or `-`, and unique within the ring.
+- **Legacy key:** reads values without a key id, stored as Base64 of 12-byte nonce, ciphertext and 16-byte tag (AES-GCM, no additional authenticated data). Remove it once everything is re-encrypted.
+- **Errors:** failed decryption throws `DecryptionException`, whose message never includes the value, key id or key material; invalid configuration (bad or reused key id, bad key, second legacy key) throws `IllegalArgumentException` while the ring is built.
+- **Your responsibility:** JFrame does not load or store keys, does not re-encrypt in bulk and ships no JPA converter.
+
+### Rotating keys
+
+1. With several instances, first deploy the new key everywhere as an older key, so that every instance can read values written with it.
+2. Make the new key current and keep the previous one as an older key.
+3. Re-encrypt stored values: `keyRing.encrypt(keyRing.decrypt(value))`.
+4. Remove the older key.
+
+### JPA converter example
+
+The key ring must be injectable into converters, as with Spring Boot's Hibernate setup.
+
+```java
+@Converter
+public class EncryptedStringConverter implements AttributeConverter<String, String> {
+    private final EncryptionKeyRing keyRing;
+    public EncryptedStringConverter(EncryptionKeyRing keyRing) { this.keyRing = keyRing; }
+
+    public String convertToDatabaseColumn(String text) {
+        return text == null ? null : keyRing.encrypt(text);
+    }
+    public String convertToEntityAttribute(String stored) {
+        return stored == null ? null : keyRing.decrypt(stored);
+    }
+}
+```
+
 ## Utilities
 
 ### Amount normalization
