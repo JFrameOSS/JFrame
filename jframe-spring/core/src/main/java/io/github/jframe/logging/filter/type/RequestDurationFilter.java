@@ -4,6 +4,7 @@ import io.github.jframe.logging.ecs.AutoCloseableEcsField;
 import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.filter.AbstractGenericFilter;
 import io.github.jframe.logging.voter.FilterVoter;
+import io.github.jframe.logging.wrapper.ResettableHttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -12,6 +13,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
+import org.springframework.web.util.WebUtils;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.*;
 import static io.github.jframe.logging.ecs.EcsFields.tagCloseable;
@@ -41,7 +44,15 @@ public class RequestDurationFilter extends AbstractGenericFilter {
             filterChain.doFilter(request, response);
         } finally {
             logEnd(request);
+            if (!isInsideRequestResponseLogFilter(request)) {
+                EcsFields.clear(TX_DURATION, REQUEST_DURATION);
+            }
         }
+    }
+
+    /** The enclosing {@link RequestResponseLogFilter} adds the duration to its response line and clears it. */
+    private static boolean isInsideRequestResponseLogFilter(final HttpServletRequest request) {
+        return WebUtils.getNativeRequest(request, ResettableHttpServletRequest.class) != null;
     }
 
     private void logEnd(final HttpServletRequest request) {

@@ -203,7 +203,7 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
                 );
             }
         } finally {
-            EcsFields.clear(LOG_TYPE, TX_RESPONSE_SIZE, TX_RESPONSE_HEADERS, CALL_RESPONSE_BODY);
+            EcsFields.clear(LOG_TYPE, TX_RESPONSE_SIZE, TX_RESPONSE_HEADERS, TX_RESPONSE_BODY);
         }
     }
 
