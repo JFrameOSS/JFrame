@@ -158,6 +158,25 @@ Consumers of this API can also read the W3C `traceparent` header in response hea
 
 Error spans also record the exception via OpenTelemetry's `recordException`, along with HTTP attributes (uri, method, status, content-type).
 
+## Traced HTTP client
+
+`TracedRestClientFactory` returns a `RestClient.Builder` with tracing, TLS, timeouts and a `User-Agent: <application name>/<version>` header:
+
+```java
+RestClient orders = tracedRestClientFactory
+    .builder("orders", Duration.ofSeconds(2), Duration.ofSeconds(10))
+    .baseUrl("https://orders.example.com")
+    .build();
+```
+
+- Pass `TlsOptions` as fourth argument to change trust; the default is the JVM trust store.
+- Timeouts must be positive, otherwise `IllegalArgumentException`.
+- Starts from a copy of your `RestClient.Builder` bean if there is one. Its request factory and `User-Agent` are replaced.
+- Each builder has its own connection pool: build one client per service and reuse it.
+- Define your own `TracedRestClientFactory` bean to replace it.
+
+> **Note:** if OpenTelemetry's own Spring Web instrumentation also instruments your builder, calls may get two spans. Set `otel.instrumentation.spring-web.enabled=false` to avoid that.
+
 ## SSL/TLS client factory
 
 Create SSL-enabled RestTemplate request factories:
@@ -180,4 +199,4 @@ sslFactory.createRequestFactory(TlsOptions.sslBundle(sslBundles.getBundle("otlp"
 sslFactory.createRequestFactory(TlsOptions.trustAll(), 10, 30);
 ```
 
-Parameters: `TlsOptions options`, `connectTimeoutSeconds` (connect and connection-request timeout), `readTimeoutSeconds`.
+Parameters: `TlsOptions options`, `connectTimeoutSeconds` (connect and connection-request timeout), `readTimeoutSeconds`. An overload takes both timeouts as `Duration`.

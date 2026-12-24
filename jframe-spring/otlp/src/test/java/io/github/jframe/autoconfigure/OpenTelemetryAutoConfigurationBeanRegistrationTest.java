@@ -1,6 +1,7 @@
 package io.github.jframe.autoconfigure;
 
 import io.github.jframe.factory.HttpClientSSLFactory;
+import io.github.jframe.factory.TracedRestClientFactory;
 import io.github.jframe.logging.aspect.TimerAspect;
 import io.github.jframe.security.filter.UserIdentityFilterConfiguration;
 import io.github.jframe.tracing.HttpFilter;
@@ -21,6 +22,7 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.sameInstance;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -150,6 +152,30 @@ class OpenTelemetryAutoConfigurationBeanRegistrationTest {
                     ctx.containsBean("tracingScheduledTaskEnricher"),
                     is(false)
                 );
+            });
+        }
+
+        @Test
+        @DisplayName("Should start and register TracedRestClientFactory when no RestClient.Builder exists")
+        void shouldRegisterTracedRestClientFactoryWithoutRestClientBuilder() {
+            // Given: an application without a RestClient.Builder bean
+            contextRunner.run(ctx -> {
+                // When / Then: the context starts and offers the factory
+                assertThat(ctx.getStartupFailure(), is(nullValue()));
+                assertThat(ctx.getBean(TracedRestClientFactory.class), is(notNullValue()));
+            });
+        }
+
+        @Test
+        @DisplayName("Should back off TracedRestClientFactory when application defines its own")
+        void shouldBackOffTracedRestClientFactoryWhenApplicationDefinesOne() {
+            // Given: an application-defined factory
+            final TracedRestClientFactory custom = mock(TracedRestClientFactory.class);
+
+            // When / Then: the custom factory is the only one
+            contextRunner.withBean("customFactory", TracedRestClientFactory.class, () -> custom).run(ctx -> {
+                assertThat(ctx.getBeansOfType(TracedRestClientFactory.class).size(), is(1));
+                assertThat(ctx.getBean(TracedRestClientFactory.class), is(sameInstance(custom)));
             });
         }
     }

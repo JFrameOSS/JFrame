@@ -3,6 +3,7 @@ package io.github.jframe.autoconfigure;
 import io.github.jframe.autoconfigure.properties.ApplicationProperties;
 import io.github.jframe.autoconfigure.properties.OpenTelemetryProperties;
 import io.github.jframe.factory.HttpClientSSLFactory;
+import io.github.jframe.factory.TracedRestClientFactory;
 import io.github.jframe.logging.aspect.TimerAspect;
 import io.github.jframe.security.filter.UserIdentityFilterConfiguration;
 import io.github.jframe.tracing.HttpFilter;
@@ -13,6 +14,7 @@ import io.github.jframe.tracing.scheduled.TracingScheduledTaskEnricher;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Tracer;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -20,6 +22,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.web.client.RestClient;
 
 /**
  * Main autoconfiguration for JFrame OpenTelemetry integration.
@@ -71,6 +74,26 @@ public class OpenTelemetryAutoConfiguration {
     )
     public Tracer tracer(final OpenTelemetry openTelemetry, final ApplicationProperties applicationProperties) {
         return openTelemetry.getTracer(applicationProperties.getName(), applicationProperties.getVersion());
+    }
+
+    /**
+     * Creates the factory for traced HTTP clients.
+     *
+     * @param restClientBuilders    the application's client builder, if any
+     * @param httpFilter            the tracing filter
+     * @param sslFactory            the request factory creator
+     * @param applicationProperties the application properties containing name and version
+     * @return the factory, unless the application defines its own
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public TracedRestClientFactory tracedRestClientFactory(
+        final ObjectProvider<RestClient.Builder> restClientBuilders,
+        final HttpFilter httpFilter,
+        final HttpClientSSLFactory sslFactory,
+        final ApplicationProperties applicationProperties) {
+
+        return new TracedRestClientFactory(restClientBuilders, httpFilter, sslFactory, applicationProperties);
     }
 
 }

@@ -33,6 +33,8 @@ import static javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm;
 @Component
 public class HttpClientSSLFactory {
 
+    private static final Duration ONE_MILLISECOND = Duration.ofMillis(1);
+
     /**
      * Creates an HTTP request factory.
      *
@@ -46,18 +48,38 @@ public class HttpClientSSLFactory {
         final int connectTimeoutSeconds,
         final int readTimeoutSeconds) {
 
+        return createRequestFactory(options, Duration.ofSeconds(connectTimeoutSeconds), Duration.ofSeconds(readTimeoutSeconds));
+    }
+
+    /**
+     * Creates an HTTP request factory. Zero disables a timeout; positive values below one millisecond are rounded up.
+     *
+     * @param options        TLS trust configuration
+     * @param connectTimeout connect and connection-request timeout
+     * @param readTimeout    read timeout
+     * @return configured request factory
+     */
+    public HttpComponentsClientHttpRequestFactory createRequestFactory(
+        final TlsOptions options,
+        final Duration connectTimeout,
+        final Duration readTimeout) {
+
         Objects.requireNonNull(options, "options");
-        final Duration connectTimeout = Duration.ofSeconds(connectTimeoutSeconds);
+        final Duration effectiveConnectTimeout = atLeastOneMillisecond(connectTimeout);
         final PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
             .setTlsSocketStrategy(createTlsStrategy(options))
-            .setDefaultConnectionConfig(ConnectionConfig.custom().setConnectTimeout(Timeout.of(connectTimeout)).build())
+            .setDefaultConnectionConfig(ConnectionConfig.custom().setConnectTimeout(Timeout.of(effectiveConnectTimeout)).build())
             .build();
 
         final HttpComponentsClientHttpRequestFactory requestFactory =
             new HttpComponentsClientHttpRequestFactory(HttpClients.custom().setConnectionManager(connectionManager).build());
-        requestFactory.setConnectionRequestTimeout(connectTimeout);
-        requestFactory.setReadTimeout(Duration.ofSeconds(readTimeoutSeconds));
+        requestFactory.setConnectionRequestTimeout(effectiveConnectTimeout);
+        requestFactory.setReadTimeout(atLeastOneMillisecond(readTimeout));
         return requestFactory;
+    }
+
+    private static Duration atLeastOneMillisecond(final Duration timeout) {
+        return timeout.isPositive() && timeout.compareTo(ONE_MILLISECOND) < 0 ? ONE_MILLISECOND : timeout;
     }
 
     private static DefaultClientTlsStrategy createTlsStrategy(final TlsOptions options) {

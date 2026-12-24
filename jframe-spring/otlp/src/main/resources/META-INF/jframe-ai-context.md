@@ -84,4 +84,8 @@ public void slowMethod() { ... }
 
 ## SSL Factory
 
-`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only).
+`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`; timeouts in whole seconds or as `Duration`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only).
+
+## Traced HTTP client
+
+`TracedRestClientFactory.builder(serviceName, Duration connectTimeout, Duration readTimeout[, TlsOptions])` — returns a `RestClient.Builder` with tracing, verified TLS, positive timeouts and `User-Agent: <name>/<version>`. Build one client per service and reuse it.
