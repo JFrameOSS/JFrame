@@ -1,7 +1,6 @@
 package io.github.jframe.datasource.search.model;
 
 import io.github.jframe.datasource.search.SearchSpecification;
-import io.github.jframe.datasource.search.SearchType;
 import io.github.jframe.datasource.search.fields.BooleanField;
 import io.github.jframe.datasource.search.fields.CustomField;
 import io.github.jframe.datasource.search.fields.DateField;
@@ -19,7 +18,6 @@ import io.github.jframe.datasource.search.fields.NumericRangeField;
 import io.github.jframe.datasource.search.fields.TextField;
 import io.github.jframe.datasource.search.fields.UuidField;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 import java.io.Serial;
 import java.time.LocalDateTime;
@@ -48,7 +46,6 @@ import static io.github.jframe.util.constants.Constants.Characters.PERCENTAGE;
  *
  * @param <T> the entity type for which this specification can be applied
  */
-@Slf4j
 @RequiredArgsConstructor
 @SuppressWarnings(
     {
@@ -91,7 +88,7 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
             addPredicates(root, query, builder, searchPredicates, crit);
         }
 
-        return builder.and(searchPredicates.toArray(new Predicate[0]));
+        return builder.and(searchPredicates.toArray(Predicate[]::new));
     }
 
     @SuppressWarnings(
@@ -103,48 +100,44 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
     )
     private void addPredicates(final Root<T> root, final CriteriaQuery<?> query, final CriteriaBuilder cb,
         final List<Predicate> predicates, final SearchCriterium crit) {
-        Path<String> path = null;
-        if (crit.getSearchType() != SearchType.MULTI_COLUMN_FUZZY && crit.getSearchType() != SearchType.CUSTOM) {
-            path = getColumnPath(root, crit.getColumnName());
-        }
-
         switch (crit.getSearchType()) {
             case NONE -> {
                 // no-op
             }
             case DATE -> addDateCriteria(root, cb, predicates, (DateField) crit);
-            case NUMERIC -> addEqualCriteria(cb, predicates, path, ((NumericField) crit).getValue(), crit.isInverse());
+            case NUMERIC -> addEqualCriteria(root, cb, predicates, crit, ((NumericField) crit).getValue());
             case BOOLEAN -> {
                 final BooleanField f = (BooleanField) crit;
-                predicates.add(cb.equal(path, f.isValue()));
+                predicates.add(cb.equal(getColumnPath(root, f.getColumnName()), f.isValue()));
             }
             case NULL_CHECK -> {
                 final NullCheckField f = (NullCheckField) crit;
+                final Path<?> path = getColumnPath(root, f.getColumnName());
                 predicates.add(f.isValue() ? cb.isNotNull(path) : cb.isNull(path));
             }
-            case ENUM -> addEqualCriteria(cb, predicates, path, ((EnumField) crit).getEnum(), crit.isInverse());
+            case ENUM -> addEqualCriteria(root, cb, predicates, crit, ((EnumField) crit).getEnum());
             case MULTI_ENUM -> {
                 final MultiEnumField f = (MultiEnumField) crit;
-                predicates.add(path.in(f.getEnums()));
+                predicates.add(getColumnPath(root, f.getColumnName()).in(f.getEnums()));
             }
-            case TEXT -> addEqualCriteria(cb, predicates, path, ((TextField) crit).getValue(), crit.isInverse());
+            case TEXT -> addEqualCriteria(root, cb, predicates, crit, ((TextField) crit).getValue());
             case MULTI_TEXT -> {
                 final MultiTextField f = (MultiTextField) crit;
-                predicates.add(path.in(f.getValues()));
+                predicates.add(getColumnPath(root, f.getColumnName()).in(f.getValues()));
             }
             case MULTI_NUMERIC -> {
                 final MultiNumericField f = (MultiNumericField) crit;
-                predicates.add(path.in(f.getValues()));
+                predicates.add(getColumnPath(root, f.getColumnName()).in(f.getValues()));
             }
             case FUZZY_TEXT -> {
                 final FuzzyTextField f = (FuzzyTextField) crit;
-                predicates.add(cb.like(cb.lower(path), toLikePattern(f.getValue()), ESCAPE_CHAR));
+                predicates.add(likeIgnoreCase(cb, getColumnPath(root, f.getColumnName()), f.getValue()));
             }
             case MULTI_FUZZY -> {
                 final MultiFuzzyField f = (MultiFuzzyField) crit;
-                final Path<String> finalPath = path;
+                final Path<String> path = getColumnPath(root, f.getColumnName());
                 final List<Predicate> likes = f.getSearchTerms().stream()
-                    .map(term -> cb.like(cb.lower(finalPath), toLikePattern(term), ESCAPE_CHAR))
+                    .map(term -> likeIgnoreCase(cb, path, term))
                     .toList();
 
                 final Predicate combined = switch (f.getOperator()) {
@@ -164,15 +157,15 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
                     final List<Predicate> columnPredicates = new ArrayList<>();
                     for (final String colName : columns) {
                         final Path<String> colPath = getColumnPath(root, colName);
-                        columnPredicates.add(cb.like(cb.lower(colPath), toLikePattern(term), ESCAPE_CHAR));
+                        columnPredicates.add(likeIgnoreCase(cb, colPath, term));
                     }
-                    termPredicates.add(cb.or(columnPredicates.toArray(new Predicate[0])));
+                    termPredicates.add(cb.or(columnPredicates.toArray(Predicate[]::new)));
                 }
 
-                predicates.add(cb.and(termPredicates.toArray(new Predicate[0])));
+                predicates.add(cb.and(termPredicates.toArray(Predicate[]::new)));
             }
-            case UUID -> addEqualCriteria(cb, predicates, path, ((UuidField) crit).getValue(), crit.isInverse());
-            case DECIMAL -> addEqualCriteria(cb, predicates, path, ((DecimalField) crit).getValue(), crit.isInverse());
+            case UUID -> addEqualCriteria(root, cb, predicates, crit, ((UuidField) crit).getValue());
+            case DECIMAL -> addEqualCriteria(root, cb, predicates, crit, ((DecimalField) crit).getValue());
             case CUSTOM -> {
                 final Predicate custom = ((CustomField) crit).getSearchPredicate().toPredicate(root, query, cb);
                 if (custom != null) {
@@ -180,6 +173,10 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
                 }
             }
         }
+    }
+
+    private static Predicate likeIgnoreCase(final CriteriaBuilder cb, final Path<String> path, final String term) {
+        return cb.like(cb.lower(path), toLikePattern(term), ESCAPE_CHAR);
     }
 
     /** Builds a lowercase {@code %term%} LIKE pattern with {@code \\}, {@code %} and {@code _} escaped. */
@@ -207,10 +204,11 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
         }
     }
 
-    private static void addEqualCriteria(final CriteriaBuilder cb, final List<Predicate> predicates, final Path<?> path,
-        final Object value, final boolean inverse) {
+    private void addEqualCriteria(final Root<T> root, final CriteriaBuilder cb, final List<Predicate> predicates,
+        final SearchCriterium crit, final Object value) {
+        final Path<?> path = getColumnPath(root, crit.getColumnName());
         final Predicate equal = cb.equal(path, value);
-        predicates.add(inverse ? cb.or(cb.not(equal), cb.isNull(path)) : equal);
+        predicates.add(crit.isInverse() ? cb.or(cb.not(equal), cb.isNull(path)) : equal);
     }
 
     private void addNumericRangeCriteria(final Root<T> root, final CriteriaBuilder cb, final List<Predicate> predicates,

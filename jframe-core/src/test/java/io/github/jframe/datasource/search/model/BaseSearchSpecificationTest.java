@@ -1,6 +1,7 @@
 package io.github.jframe.datasource.search.model;
 
 import io.github.jframe.datasource.search.SearchOperator;
+import io.github.jframe.datasource.search.SearchType;
 import io.github.jframe.datasource.search.fields.BooleanField;
 import io.github.jframe.datasource.search.fields.DateField;
 import io.github.jframe.datasource.search.fields.EnumField;
@@ -21,6 +22,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
@@ -33,6 +35,8 @@ import jakarta.persistence.criteria.Root;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -45,6 +49,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @DisplayName("SearchSpecification - Search Fields")
 class BaseSearchSpecificationTest extends UnitTest {
@@ -197,6 +202,53 @@ class BaseSearchSpecificationTest extends UnitTest {
         verify(cb).isNull(path);
     }
 
+    @ParameterizedTest
+    @MethodSource("rangeCriteriaOnNestedColumn")
+    @DisplayName("Should join each path segment exactly once for range criteria on a nested column")
+    void shouldJoinEachPathSegmentExactlyOnceForRangeCriteriaOnNestedColumn(final SearchCriterium criterium) {
+        // Given: A range criterium on a two-level nested path
+        lenient().when(root.join("parent", JoinType.LEFT)).thenReturn(join);
+        lenient().when(join.join("child", JoinType.LEFT)).thenReturn(nestedJoin);
+        lenient().when(nestedJoin.get("value")).thenReturn(path);
+        final BaseSearchSpecification<Object> spec = aSpec(criterium);
+
+        // When: Building the predicate
+        spec.toPredicate(root, query, cb);
+
+        // Then: Every segment is joined once and the leaf attribute is resolved once
+        verify(root, times(1)).join("parent", JoinType.LEFT);
+        verify(join, times(1)).join("child", JoinType.LEFT);
+        verify(nestedJoin, times(1)).get("value");
+    }
+
+    private static Stream<SearchCriterium> rangeCriteriaOnNestedColumn() {
+        final String column = "parent.child.value";
+        final String from = "2026-01-01T00:00:00";
+        final String to = "2026-12-31T00:00:00";
+        return Stream.of(
+            new DateField(column, from, to),
+            new DateField(column, from, null),
+            new DateField(column, null, to),
+            new NumericRangeField(column, 18, 65),
+            new NumericRangeField(column, 18, null),
+            new NumericRangeField(column, null, 65)
+        );
+    }
+
+    @Test
+    @DisplayName("Should not join or resolve a path for a NONE criterium on a nested column")
+    void shouldNotJoinForNoneCriteriumOnNestedColumn() {
+        // Given: A NONE criterium on a nested path
+        lenient().when(root.join("parent", JoinType.LEFT)).thenReturn(join);
+        final BaseSearchSpecification<Object> spec = aSpec(new SearchCriterium("parent.deletedAt", SearchType.NONE));
+
+        // When: Building the predicate
+        spec.toPredicate(root, query, cb);
+
+        // Then: The root is left untouched
+        verifyNoInteractions(root);
+    }
+
     @Test
     @DisplayName("Should create correct predicate for NumericField")
     void testToPredicate_WithNumericField() {
@@ -240,8 +292,8 @@ class BaseSearchSpecificationTest extends UnitTest {
         // When: Building the predicate
         spec.toPredicate(root, query, cb);
 
-        // Then: Root gets 'createdAt' twice and greaterThanOrEqualTo is called
-        verify(root, times(2)).get("createdAt");
+        // Then: Root gets 'createdAt' once and greaterThanOrEqualTo is called
+        verify(root).get("createdAt");
         verify(cb).greaterThanOrEqualTo(any(), eq(LocalDateTime.parse(nowStr, DateTimeFormatter.ISO_DATE_TIME)));
     }
 
@@ -257,8 +309,8 @@ class BaseSearchSpecificationTest extends UnitTest {
         // When: Building the predicate
         spec.toPredicate(root, query, cb);
 
-        // Then: Root gets 'createdAt' twice and lessThanOrEqualTo is called
-        verify(root, times(2)).get("createdAt");
+        // Then: Root gets 'createdAt' once and lessThanOrEqualTo is called
+        verify(root).get("createdAt");
         verify(cb).lessThanOrEqualTo(any(), eq(LocalDateTime.parse(nowStr, DateTimeFormatter.ISO_DATE_TIME)));
     }
 
@@ -450,8 +502,8 @@ class BaseSearchSpecificationTest extends UnitTest {
         // When: Building the predicate
         spec.toPredicate(root, query, cb);
 
-        // Then: Root gets 'age' twice and both comparison predicates are created
-        verify(root, times(2)).get("age");
+        // Then: Root gets 'age' once and both comparison predicates are created
+        verify(root).get("age");
         verify(cb).greaterThanOrEqualTo(any(), eq(18));
         verify(cb).lessThanOrEqualTo(any(), eq(65));
     }
