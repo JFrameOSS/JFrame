@@ -1,13 +1,13 @@
 description = "JFrame Quarkus Core - JAX-RS filters, exception mappers, and CDI utilities for Quarkus"
 
 // Real HTTP tests on Quarkus REST. Separate from `test`, whose RESTEasy Classic clashes with it.
-val integrationTest: SourceSet by sourceSets.creating
+val integrationTest = sourceSets.create("integrationTest")
 
-val quarkusRuntime: Configuration by configurations.creating {
+val quarkusRuntime = configurations.create("quarkusRuntime") {
     isCanBeConsumed = false
     attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME)) }
 }
-val quarkusDeployment: Configuration by configurations.creating {
+val quarkusDeployment = configurations.create("quarkusDeployment") {
     isCanBeConsumed = false
     extendsFrom(quarkusRuntime)
     attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME)) }
@@ -65,7 +65,7 @@ listOf(sourceSets.main.get(), integrationTest).forEach {
 }
 
 /** Writes one `scope|group|artifact|version|path` line per module, replacing the Quarkus plugin's application model. */
-val quarkusTestModel by tasks.registering {
+val quarkusTestModel = tasks.register("quarkusTestModel") {
     val runtime = quarkusRuntime.incoming.artifacts
     val deployment = quarkusDeployment.incoming.artifacts
     val output = layout.buildDirectory.file("quarkus-test-model.txt")
