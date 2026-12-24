@@ -135,6 +135,7 @@ public class CoreAutoConfiguration {
      * @param debugLogger                The debug logger.
      * @param mediaTypeVoter             The media type voter.
      * @param bodyExcludedMediaTypeVoter The body excluded media type voter.
+     * @param passwordMasker             The password masker.
      * @return the bean.
      */
     @Bean
@@ -144,13 +145,15 @@ public class CoreAutoConfiguration {
         final HttpRequestResponseBodyLogger bodyLogger,
         final HttpRequestResponseDebugLogger debugLogger,
         final MediaTypeVoter mediaTypeVoter,
-        @Qualifier("bodyExcludedMediaTypeVoter") final MediaTypeVoter bodyExcludedMediaTypeVoter) {
+        @Qualifier("bodyExcludedMediaTypeVoter") final MediaTypeVoter bodyExcludedMediaTypeVoter,
+        final PasswordMasker passwordMasker) {
         return new DefaultRequestResponseLogger(
             headersLogger,
             bodyLogger,
             debugLogger,
             mediaTypeVoter,
-            bodyExcludedMediaTypeVoter
+            bodyExcludedMediaTypeVoter,
+            passwordMasker
         );
     }
 }

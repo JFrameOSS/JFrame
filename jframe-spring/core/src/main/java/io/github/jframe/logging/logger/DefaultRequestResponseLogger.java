@@ -3,6 +3,8 @@ package io.github.jframe.logging.logger;
 import io.github.jframe.logging.ecs.EcsFieldNames;
 import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.ecs.LogTypeNames;
+import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import io.github.jframe.logging.voter.MediaTypeVoter;
 import io.github.jframe.logging.wrapper.BufferedClientHttpResponse;
 import io.github.jframe.logging.wrapper.ResettableHttpServletRequest;
@@ -41,6 +43,9 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
 
     /** The media type voter to suppress body contents for. */
     private final MediaTypeVoter bodyExcludedMediaTypeVoter;
+
+    /** The masker to remove credentials from outbound request URIs. */
+    private final PasswordMasker passwordMasker;
 
     @Override
     public boolean isDebugEnabled() {
@@ -99,7 +104,7 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
             final HttpMethod method = request.getMethod();
             EcsFields.tag(CALL_REQUEST_METHOD, method.name());
 
-            final String requestUri = request.getURI().toString();
+            final String requestUri = HttpUriMasker.mask(request.getURI(), passwordMasker);
             EcsFields.tag(CALL_REQUEST_URI, requestUri);
 
             final int contentLength = body.length;

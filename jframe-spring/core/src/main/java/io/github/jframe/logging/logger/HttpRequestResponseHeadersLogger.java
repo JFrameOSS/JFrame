@@ -1,6 +1,7 @@
 package io.github.jframe.logging.logger;
 
 import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpHeaderMasker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,11 +30,11 @@ import static io.github.jframe.util.constants.Constants.Characters.SYSTEM_NEW_LI
 @RequiredArgsConstructor
 public class HttpRequestResponseHeadersLogger {
 
-    /** Masks passwords in json strings. */
+    /** Masks sensitive header values. */
     private final PasswordMasker passwordMasker;
 
     /**
-     * Get request headers. With password masking.
+     * Get request headers. With sensitive values masked.
      *
      * @param servletRequest The servlet request.
      * @return The headers as string.
@@ -44,7 +45,7 @@ public class HttpRequestResponseHeadersLogger {
     }
 
     /**
-     * Get response headers. With password masking.
+     * Get response headers. With sensitive values masked.
      *
      * @param servletResponse The servlet response.
      * @return The headers as string.
@@ -82,7 +83,7 @@ public class HttpRequestResponseHeadersLogger {
     }
 
     /**
-     * Get call request headers. With password masking.
+     * Get call request headers. With sensitive values masked.
      *
      * @param request The http request.
      * @return The headers as string.
@@ -93,7 +94,7 @@ public class HttpRequestResponseHeadersLogger {
     }
 
     /**
-     * Get call response headers. With password masking.
+     * Get call response headers. With sensitive values masked.
      *
      * @param response The http response.
      * @return The headers as string.
@@ -106,13 +107,10 @@ public class HttpRequestResponseHeadersLogger {
     private String createHeadersAsString(final HttpHeaders headers) {
         final StringBuilder builder = new StringBuilder();
         appendHeaders(builder, headers);
-        final String value = builder.toString();
-
-        // remove clear text password values and indent the multi line body.
-        return passwordMasker.maskPasswordsIn(value);
+        return builder.toString();
     }
 
-    private static void appendHeaders(final StringBuilder builder, final HttpHeaders headers) {
+    private void appendHeaders(final StringBuilder builder, final HttpHeaders headers) {
         final List<String> headerNames = new ArrayList<>(headers.headerNames());
         Collections.sort(headerNames);
 
@@ -120,7 +118,7 @@ public class HttpRequestResponseHeadersLogger {
             builder
                 .append(headerName)
                 .append(": ")
-                .append(String.join(", ", headers.get(headerName)))
+                .append(HttpHeaderMasker.mask(headerName, String.join(", ", headers.get(headerName)), passwordMasker))
                 .append(SYSTEM_NEW_LINE);
         }
     }
