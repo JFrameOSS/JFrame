@@ -66,6 +66,7 @@ class ProblemDetailsParityTest {
             "GET, /test/unexpected, unhandled-500",
             "GET, /test/does-not-exist, framework-404",
             "PUT, /test/bad-request, framework-405",
+            "GET, /test/unprocessable, framework-422",
             "GET, /test/bad-credentials, security-401",
             "GET, /test/access-denied, security-403"
         }

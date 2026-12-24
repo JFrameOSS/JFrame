@@ -88,6 +88,7 @@ class ProblemDetailsParityTest {
             Arguments.of(new NotAllowedException("GET"), "/test/bad-request", "framework-405"),
             Arguments.of(new CompletionException(new NotFoundException()), "/test/unexpected", "unhandled-500"),
             Arguments.of(new ExecutionException(new NotFoundException()), "/test/unexpected", "unhandled-500"),
+            Arguments.of(new WebApplicationException(422), "/test/unprocessable", "framework-422"),
             Arguments.of(
                 new WebApplicationException(new IllegalArgumentException(SECRET), Response.Status.BAD_REQUEST),
                 "/test/json-body",

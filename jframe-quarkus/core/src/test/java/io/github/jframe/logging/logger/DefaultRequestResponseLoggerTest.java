@@ -14,6 +14,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.LOG_TYPE;
@@ -351,6 +353,33 @@ public class DefaultRequestResponseLoggerTest extends UnitTest {
 
         // Then: The body logger was invoked to retrieve the response body
         verify(bodyLogger).getResponseBody(cachingResponse);
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(
+        {
+            "404, Not Found",
+            "422, Unprocessable Content",
+            "299, Unknown"
+        }
+    )
+    @DisplayName("Should log the reason phrase of the response status")
+    public void shouldLogReasonPhraseOfResponseStatus(final int status, final String expectedReason) {
+        // Given: A response with the status
+        givenValidResponseContext(status, MediaType.APPLICATION_JSON_TYPE, 20);
+        when(mediaTypeVoter.matches(anyString())).thenReturn(true);
+        when(bodyExcludedVoter.matches(anyString())).thenReturn(false);
+        when(headersLogger.getResponseHeaders(cachingResponse)).thenReturn("");
+        when(bodyLogger.getResponseBody(cachingResponse)).thenReturn("{}");
+        when(debugLogger.getResponseDebugOutput(any(Integer.class), anyString(), anyString(), anyString())).thenReturn("debug");
+        when(requestContext.getUriInfo()).thenReturn(uriInfo);
+        when(uriInfo.getPath()).thenReturn("/api/data");
+
+        // When: Logging the response
+        logger.logResponse(requestContext, cachingResponse);
+
+        // Then: The debug output receives the matching reason phrase
+        verify(debugLogger).getResponseDebugOutput(status, expectedReason, "", "{}");
     }
 
     @Test

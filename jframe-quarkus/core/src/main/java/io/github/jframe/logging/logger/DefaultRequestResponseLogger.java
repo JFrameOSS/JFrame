@@ -1,5 +1,6 @@
 package io.github.jframe.logging.logger;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.logging.ecs.EcsFieldNames;
 import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.ecs.LogTypeNames;
@@ -11,7 +12,6 @@ import lombok.extern.slf4j.Slf4j;
 
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.HTTP_STATUS;
@@ -108,8 +108,7 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
             EcsFields.tag(LOG_TYPE, LogTypeNames.RESPONSE_BODY);
 
             final int status = response.getStatus();
-            final Response.Status statusEnum = Response.Status.fromStatusCode(status);
-            final String reasonPhrase = statusEnum != null ? statusEnum.getReasonPhrase() : "Unknown";
+            final String reasonPhrase = ApiStatus.fromStatusCode(status).map(ApiStatus::getReasonPhrase).orElse("Unknown");
 
             EcsFields.tag(HTTP_STATUS, status);
 

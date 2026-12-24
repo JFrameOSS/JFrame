@@ -1,16 +1,17 @@
 package io.github.jframe.exception.enricher;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.JFrameErrorCode;
 import io.github.jframe.exception.core.ValidationException;
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.quarkus.arc.properties.IfBuildProperty;
 
+import java.util.Optional;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Sets {@code errorCode} and {@code detail}; never exposes exception messages for 5xx.
@@ -40,13 +41,11 @@ public class ErrorCodeResponseEnricher implements ErrorResponseEnricher {
         } else if (statusCode >= SERVER_ERROR) {
             resource.setError(JFrameErrorCode.INTERNAL_SERVER_ERROR);
         } else {
-            final Response.Status status = Response.Status.fromStatusCode(statusCode);
+            final Optional<ApiStatus> status = ApiStatus.fromStatusCode(statusCode);
             resource.setErrorCode(
-                JFrameErrorCode.forStatus(statusCode)
-                    .map(JFrameErrorCode::name)
-                    .orElse(status != null ? status.name() : String.valueOf(statusCode))
+                status.map(ApiStatus::name).orElse(String.valueOf(statusCode))
             );
-            resource.setDetail(status != null ? status.getReasonPhrase() : null);
+            resource.setDetail(status.map(ApiStatus::getReasonPhrase).orElse(null));
         }
     }
 }
