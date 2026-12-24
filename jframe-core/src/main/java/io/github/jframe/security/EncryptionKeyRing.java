@@ -17,6 +17,8 @@ import javax.crypto.spec.SecretKeySpec;
  * Encrypts text with the current key and decrypts it with any configured key. Immutable and thread-safe.
  *
  * <p>Output: {@code <keyId>:<Base64 of nonce, ciphertext and tag>}, using AES-GCM with the key id authenticated.
+ *
+ * <p>Rotate to a new key well before 2<sup>32</sup> encryptions with one key.
  */
 public final class EncryptionKeyRing {
 
