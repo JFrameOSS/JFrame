@@ -7,12 +7,14 @@ import ch.qos.logback.core.read.ListAppender;
 import io.github.jframe.autoconfigure.CoreAutoConfiguration;
 import io.github.jframe.autoconfigure.OpenTelemetryAutoConfiguration;
 import io.github.jframe.logging.HttpLogger;
+import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.support.UnitTest;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.TraceFlags;
 import io.opentelemetry.api.trace.TraceState;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
@@ -24,15 +26,20 @@ import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
+import reactor.core.Disposable;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,19 +53,24 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
+import static io.github.jframe.logging.ecs.EcsFieldNames.REQUEST_ID;
 import static io.github.jframe.logging.ecs.EcsFieldNames.SPAN_EXT_RESPONSE_STATUS_CODE;
 import static io.github.jframe.logging.ecs.EcsFieldNames.SPAN_PEER_SERVICE;
+import static io.github.jframe.logging.ecs.EcsFieldNames.TX_ID;
+import static io.github.jframe.logging.ecs.EcsFieldNames.USER_NAME;
 import static io.github.jframe.tracing.OpenTelemetryConstants.Logging.REQUEST_PREFIX;
 import static io.github.jframe.tracing.OpenTelemetryConstants.Logging.RESPONSE_PREFIX;
 import static io.github.jframe.util.constants.Constants.Headers.REQ_ID_HEADER;
 import static io.github.jframe.util.constants.Constants.Headers.TX_ID_HEADER;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
@@ -66,8 +78,12 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.startsWith;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -194,6 +210,179 @@ class ReactiveHttpFilterTest extends UnitTest {
             assertThat(appender.list, hasSize(2));
             verify(spanExporter, never()).export(anyCollection());
         });
+    }
+
+    @Test
+    @DisplayName("Should send the client span as parent of a WebClient call")
+    void shouldSendClientSpanAsParentOfWebClientCall() {
+        // Given: A request that already carries the caller's trace context
+        final WebClient client = aWebClient(aFilterWith(aSpanManager()));
+        final String callerTraceparent = "00-" + TEST_TRACE_ID + "-" + TEST_SPAN_ID + "-01";
+
+        // When: Calling the server within an active trace
+        Context.current()
+            .with(anActiveSpan())
+            .wrapSupplier(() -> client.get().header("traceparent", callerTraceparent).retrieve().bodyToMono(String.class).block())
+            .get();
+
+        // Then: The only traceparent sent identifies the client span, in the caller's trace
+        final SpanData span = theExportedSpan();
+        assertThat(span.getParentSpanId(), is(equalTo(TEST_SPAN_ID)));
+        assertThat(
+            receivedHeaders.getFirst().get("traceparent"),
+            contains("00-" + TEST_TRACE_ID + "-" + span.getSpanId() + "-01")
+        );
+    }
+
+    @Test
+    @DisplayName("Should restore the MDC of the response thread")
+    void shouldRestoreMdcOfResponseThread() {
+        // Given: A response thread with its own transaction id and user, but no request id
+        final WebClient client = aWebClient(aFilterWith(aSpanManager())).mutate()
+            .filter((request, next) -> next.exchange(request).doOnNext(response -> {
+                EcsFields.tag(TX_ID, "thread-tx-id");
+                EcsFields.tag(USER_NAME, "thread-user");
+            }))
+            .build();
+
+        // When: Reading the MDC on that thread after the call
+        final List<Optional<String>> mdc = client.get().retrieve().bodyToMono(String.class).map(body -> {
+            final List<Optional<String>> values = Stream.of(TX_ID, REQUEST_ID, USER_NAME)
+                .map(field -> Optional.ofNullable(EcsFields.get(field)))
+                .toList();
+            EcsFields.clear(TX_ID, REQUEST_ID, USER_NAME);
+            return values;
+        }).block();
+
+        // Then: The thread has its own values back
+        assertThat(mdc, contains(Optional.of("thread-tx-id"), Optional.empty(), Optional.of("thread-user")));
+
+        // And: The response was logged with the ids of the call
+        assertThat(
+            appender.list.getLast().getFormattedMessage(),
+            allOf(containsString(TX_ID_HEADER + ": " + TEST_TX_ID), containsString(REQ_ID_HEADER + ": " + TEST_REQUEST_ID))
+        );
+    }
+
+    @Test
+    @DisplayName("Should not log ids of the response thread for a call without ids")
+    void shouldNotLogIdsOfResponseThreadForCallWithoutIds() {
+        // Given: A call without ids, answered on a thread that has one
+        EcsFields.clear();
+        final WebClient client = aWebClient(aFilterWith(aSpanManager())).mutate()
+            .filter((request, next) -> next.exchange(request).doOnNext(response -> EcsFields.tag(TX_ID, "thread-tx-id")))
+            .build();
+
+        // When: Calling the server
+        client.get().retrieve().bodyToMono(String.class).doOnTerminate(() -> EcsFields.clear(TX_ID)).block();
+
+        // Then: The response log does not carry the id of the thread
+        assertThat(appender.list.getLast().getFormattedMessage(), not(containsString("thread-tx-id")));
+    }
+
+    @Test
+    @DisplayName("Should end the span once with an error when the connection is refused")
+    void shouldEndSpanWithErrorWhenConnectionIsRefused() throws IOException {
+        // Given: A port nobody listens on
+        final SpanManager realSpanManager = aSpanManager();
+        final int closedPort;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            closedPort = socket.getLocalPort();
+        }
+        final WebClient client = aWebClient(aFilterWith(realSpanManager)).mutate().baseUrl("http://" + HOST + ":" + closedPort).build();
+
+        // When: Calling it
+        assertThrows(WebClientRequestException.class, () -> get(client));
+
+        // Then: The span ended once, as an error with the exception recorded
+        verify(realSpanManager).finishSpan(any());
+        final SpanData span = theExportedSpan();
+        assertThat(span.getStatus().getStatusCode(), is(StatusCode.ERROR));
+        assertThat(span.getEvents(), hasSize(1));
+        assertThat(span.getEvents().getFirst().getName(), is(equalTo("exception")));
+    }
+
+    @Test
+    @DisplayName("Should end the span once when the call is cancelled before a response")
+    void shouldEndSpanWhenCancelledBeforeResponse() throws InterruptedException {
+        // Given: A call the server has received but not answered
+        final SpanManager realSpanManager = aSpanManager();
+        final CountDownLatch received = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        server.createContext("/slow", exchange -> {
+            received.countDown();
+            await(release);
+            exchange.close();
+        });
+        final Disposable call = aWebClient(aFilterWith(realSpanManager)).get().uri("/slow").retrieve().bodyToMono(String.class).subscribe();
+
+        try {
+            assertThat(received.await(5, TimeUnit.SECONDS), is(true));
+
+            // When: Cancelling the call
+            call.dispose();
+
+            // Then: The span ended once
+            verify(realSpanManager).finishSpan(any());
+            assertThat(theExportedSpan().getTraceId(), is(notNullValue()));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    @DisplayName("Should not end the span again when the call is cancelled while reading the body")
+    void shouldNotEndSpanAgainWhenCancelledWhileReadingBody() {
+        // Given: A call that has its response headers but waits for the body
+        final SpanManager realSpanManager = aSpanManager();
+        final CountDownLatch release = new CountDownLatch(1);
+        server.createContext("/slow-body", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            exchange.getResponseBody().flush();
+            await(release);
+            exchange.close();
+        });
+        final Disposable call = aWebClient(aFilterWith(realSpanManager)).get()
+            .uri("/slow-body")
+            .retrieve()
+            .bodyToMono(String.class)
+            .subscribe();
+
+        try {
+            verify(realSpanManager, timeout(5000)).finishSpan(any());
+
+            // When: Cancelling the call
+            call.dispose();
+
+            // Then: The span is not ended again
+            verify(realSpanManager).finishSpan(any());
+        } finally {
+            release.countDown();
+        }
+    }
+
+    private SpanManager aSpanManager() {
+        final OpenTelemetry openTelemetry = aRecordingOpenTelemetry();
+        return spy(new SpanManager(openTelemetry.getTracer("test"), openTelemetry));
+    }
+
+    private ReactiveHttpFilter aFilterWith(final SpanManager manager) {
+        final ReactiveHttpFilter filter = new ReactiveHttpFilter(Optional.of(manager), passwordMasker);
+        setFieldValue(filter, "responseLength", RESPONSE_LENGTH);
+        return filter;
+    }
+
+    private SpanData theExportedSpan() {
+        verify(spanExporter).export(exportedSpans.capture());
+        return exportedSpans.getValue().iterator().next();
+    }
+
+    private static void await(final CountDownLatch latch) {
+        try {
+            latch.await(5, TimeUnit.SECONDS);
+        } catch (final InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void withFilter(final boolean tracingDisabled, final Consumer<ReactiveHttpFilter> test) {

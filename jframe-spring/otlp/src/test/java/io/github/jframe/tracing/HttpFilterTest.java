@@ -7,13 +7,26 @@ import ch.qos.logback.core.read.ListAppender;
 import io.github.jframe.logging.HttpLogger;
 import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.support.UnitTest;
+import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.context.Scope;
+import io.opentelemetry.context.propagation.ContextPropagators;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.common.CompletableResultCode;
+import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +34,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.*;
@@ -34,6 +49,7 @@ import static io.github.jframe.util.constants.Constants.Headers.TX_ID_HEADER;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -64,6 +80,10 @@ class HttpFilterTest extends UnitTest {
     private Span span;
     @Mock
     private SpanContext spanContext;
+    @Mock
+    private SpanExporter spanExporter;
+    @Captor
+    private ArgumentCaptor<Collection<SpanData>> exportedSpans;
 
     private HttpFilter httpFilter;
 
@@ -271,6 +291,40 @@ class HttpFilterTest extends UnitTest {
         // Then: The original response is returned and its body is not read
         assertThat(response, is(sameInstance(clientHttpResponse)));
         verify(clientHttpResponse, never()).getBody();
+    }
+
+    @Test
+    @DisplayName("Should send the client span as parent of the call")
+    @SuppressWarnings("try")
+    void shouldSendClientSpanAsParentOfCall() throws IOException {
+        // Given: A filter that exports real spans
+        when(spanExporter.export(anyCollection())).thenReturn(CompletableResultCode.ofSuccess());
+        final OpenTelemetry openTelemetry = OpenTelemetrySdk.builder()
+            .setTracerProvider(SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spanExporter)).build())
+            .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
+            .build();
+        final HttpFilter filter = new HttpFilter(
+            Optional.of(new SpanManager(openTelemetry.getTracer("test"), openTelemetry)),
+            passwordMasker
+        );
+        setFieldValue(filter, "responseLength", RESPONSE_LENGTH);
+        final ClientHttpRequest request = aMockedClientHttpRequest();
+        when(execution.execute(any(), any())).thenReturn(clientHttpResponse);
+        setupSuccessfulResponse();
+        final Span callerSpan = Span.wrap(
+            SpanContext.create(TEST_TRACE_ID, TEST_SPAN_ID, TraceFlags.getSampled(), TraceState.getDefault())
+        );
+
+        // When: Intercepting a call within an active trace
+        try (Scope scope = callerSpan.makeCurrent()) {
+            filter.getRequestInterceptor(SERVICE_NAME_VALUE).intercept(request, aRequestBody(), execution);
+        }
+
+        // Then: The traceparent sent identifies the client span, in the caller's trace
+        verify(spanExporter).export(exportedSpans.capture());
+        final SpanData clientSpan = exportedSpans.getValue().iterator().next();
+        assertThat(clientSpan.getParentSpanId(), is(TEST_SPAN_ID));
+        assertThat(request.getHeaders().get("traceparent"), is(List.of("00-" + TEST_TRACE_ID + "-" + clientSpan.getSpanId() + "-01")));
     }
 
     private ListAppender<ILoggingEvent> captureHttpLogger(final Level level) {

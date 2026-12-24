@@ -6,6 +6,7 @@ import io.github.jframe.logging.util.HttpBodyUtil;
 import io.github.jframe.logging.wrapper.BufferedClientHttpResponse;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.context.Scope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -54,12 +55,14 @@ public class HttpFilter {
             addHeaderIfPresent(request.getHeaders(), TX_ID_HEADER, EcsFields.get(TX_ID));
             logRequest(request.getMethod(), request.getURI(), request.getHeaders(), passwordMasker);
 
-            spanManager.ifPresent(sm -> sm.injectTraceContext(request.getHeaders()));
             final Span span = spanManager
                 .map(sm -> sm.createOutboundSpan(request.getMethod(), request.getURI(), serviceName))
                 .orElse(null);
 
             try {
+                if (nonNull(span)) {
+                    injectSpan(span, request.getHeaders());
+                }
                 final ClientHttpResponse response = logResponseIfEnabled(execution.execute(request, body));
                 if (nonNull(span)) {
                     spanManager.get().enrichOutboundSpan(span, response.getStatusCode(), response.getHeaders());
@@ -78,6 +81,18 @@ public class HttpFilter {
                 }
             }
         };
+    }
+
+    @SuppressWarnings(
+        {
+            "try",
+            "PMD.UnusedLocalVariable"
+        }
+    )
+    private void injectSpan(final Span span, final HttpHeaders headers) {
+        try (Scope scope = span.makeCurrent()) {
+            spanManager.get().injectTraceContext(headers);
+        }
     }
 
     private ClientHttpResponse logResponseIfEnabled(final ClientHttpResponse response) throws IOException {

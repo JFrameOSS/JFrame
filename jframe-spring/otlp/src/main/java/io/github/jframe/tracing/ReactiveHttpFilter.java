@@ -3,6 +3,8 @@ package io.github.jframe.tracing;
 import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.context.Scope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
@@ -12,8 +14,6 @@ import java.util.Optional;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -23,7 +23,6 @@ import static io.github.jframe.logging.HttpLogger.logRequest;
 import static io.github.jframe.logging.ReactiveHttpLogger.logReactiveResponse;
 import static io.github.jframe.logging.ecs.EcsFieldNames.*;
 import static io.github.jframe.util.constants.Constants.Headers.*;
-import static java.util.Objects.nonNull;
 
 /**
  * A filter for logging and tracing {@code WebClient} calls, available when the application provides WebFlux.
@@ -48,12 +47,15 @@ public class ReactiveHttpFilter {
      */
     public ExchangeFilterFunction getExchangeFilter(final String serviceName) {
         log.debug("Creating exchange filter for service: '{}'", serviceName);
-        return ExchangeFilterFunction
-            .ofRequestProcessor(request -> processRequest(request, serviceName))
-            .andThen(ExchangeFilterFunction.ofResponseProcessor(this::processResponse));
+        return (request, next) -> {
+            final ClientRequest enrichedRequest = enrichRequest(request, serviceName);
+            final Span span = (Span) enrichedRequest.attributes().get(SPAN_TRACING_SPAN);
+            return endSpanWithExchange(Mono.defer(() -> next.exchange(enrichedRequest)), span)
+                .flatMap(response -> logReactiveResponse(response, responseLength, passwordMasker));
+        };
     }
 
-    private Mono<ClientRequest> processRequest(final ClientRequest request, final String serviceName) {
+    private ClientRequest enrichRequest(final ClientRequest request, final String serviceName) {
         if (log.isTraceEnabled()) {
             log.trace("Processing Exchange Filter with MDC context: {}", MDC.getCopyOfContextMap());
         }
@@ -61,37 +63,49 @@ public class ReactiveHttpFilter {
         addHeaderIfPresent(builder, REQ_ID_HEADER, EcsFields.get(REQUEST_ID));
         addHeaderIfPresent(builder, TX_ID_HEADER, EcsFields.get(TX_ID));
 
-        spanManager.ifPresent(sm -> sm.injectTraceContext(builder, ClientRequest.Builder::header));
         spanManager.ifPresent(sm -> {
             final Span span = sm.createOutboundSpan(request.method(), request.url(), serviceName);
             builder.attribute(SPAN_TRACING_SPAN, span);
+            injectSpan(sm, span, builder);
         });
 
         final ClientRequest enrichedRequest = builder.build();
         logRequest(enrichedRequest.method(), enrichedRequest.url(), enrichedRequest.headers(), passwordMasker);
-        return Mono.just(enrichedRequest);
+        return enrichedRequest;
     }
 
-    private Mono<ClientResponse> processResponse(final ClientResponse response) {
-        final HttpRequest request = response.request();
-        tagEcsFields(request.getHeaders());
-        spanManager.ifPresent(sm -> {
-            final Span span = (Span) request.getAttributes().get(SPAN_TRACING_SPAN);
-            if (nonNull(span)) {
-                try {
-                    sm.enrichOutboundSpan(span, response.statusCode(), response.headers().asHttpHeaders());
-                } finally {
-                    sm.finishSpan(span);
-                }
-            }
-        });
-
-        return logReactiveResponse(response, responseLength, passwordMasker);
+    @SuppressWarnings(
+        {
+            "try",
+            "PMD.UnusedLocalVariable"
+        }
+    )
+    private static void injectSpan(final SpanManager manager, final Span span, final ClientRequest.Builder builder) {
+        try (Scope scope = span.makeCurrent()) {
+            manager.injectTraceContext(builder, (carrier, name, value) -> carrier.headers(headers -> headers.set(name, value)));
+        }
     }
 
-    private void tagEcsFields(final HttpHeaders headers) {
-        EcsFields.tag(TX_ID, headers.getFirst(TX_ID_HEADER));
-        EcsFields.tag(REQUEST_ID, headers.getFirst(REQ_ID_HEADER));
+    private Mono<ClientResponse> endSpanWithExchange(final Mono<ClientResponse> exchange, final Span span) {
+        if (spanManager.isEmpty() || span == null) {
+            return exchange;
+        }
+        final SpanManager manager = spanManager.get();
+        return exchange
+            .doOnNext(response -> manager.enrichOutboundSpan(span, response.statusCode(), response.headers().asHttpHeaders()))
+            .doOnError(throwable -> {
+                span.recordException(throwable);
+                span.setStatus(StatusCode.ERROR);
+            })
+            .doOnTerminate(() -> finishIfActive(manager, span))
+            .doOnCancel(() -> finishIfActive(manager, span));
+    }
+
+    /** A cancel signal can still arrive after the response has ended the span. */
+    private static void finishIfActive(final SpanManager manager, final Span span) {
+        if (span.isRecording()) {
+            manager.finishSpan(span);
+        }
     }
 
     private static void addHeaderIfPresent(final ClientRequest.Builder builder, final String name, final String value) {
