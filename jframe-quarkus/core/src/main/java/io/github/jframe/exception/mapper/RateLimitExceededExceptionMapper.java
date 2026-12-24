@@ -3,7 +3,9 @@ package io.github.jframe.exception.mapper;
 import io.github.jframe.exception.core.RateLimitExceededException;
 import io.quarkus.arc.properties.IfBuildProperty;
 
+import java.time.Instant;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.Provider;
 
@@ -18,6 +20,7 @@ import static jakarta.ws.rs.core.Response.Status.TOO_MANY_REQUESTS;
  * <li>{@code X-RateLimit-Limit}</li>
  * <li>{@code X-RateLimit-Remaining}</li>
  * <li>{@code X-RateLimit-Reset} (only when non-null)</li>
+ * <li>{@code Retry-After} (only with a reset date)</li>
  * </ul>
  * Extends {@link AbstractExceptionMapper} which provides shared null-check and response-building logic.
  */
@@ -45,6 +48,7 @@ public class RateLimitExceededExceptionMapper extends AbstractExceptionMapper<Ra
         if (exception.getResetDate() != null) {
             builder.header(X_RATELIMIT_RESET, exception.getResetDate().toString());
         }
+        exception.retryAfterSeconds(Instant.now()).ifPresent(seconds -> builder.header(HttpHeaders.RETRY_AFTER, seconds));
 
         return builder.build();
     }

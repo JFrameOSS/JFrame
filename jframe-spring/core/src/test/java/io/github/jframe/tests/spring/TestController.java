@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * REST controller exposing endpoints that throw exceptions for the error-handling contract tests.
@@ -78,6 +80,24 @@ public class TestController {
     @GetMapping("/rate-limit")
     public void rateLimit() {
         throw new RateLimitExceededException(100, 0, RESET_DATE);
+    }
+
+    /** Throws {@link RateLimitExceededException} that resets in one minute — expected HTTP 429. */
+    @GetMapping("/rate-limit-one-minute")
+    public void rateLimitOneMinute() {
+        throw new RateLimitExceededException(100, 0, OffsetDateTime.now().plusMinutes(1));
+    }
+
+    /** Throws {@link RateLimitExceededException} without a reset date — expected HTTP 429. */
+    @GetMapping("/rate-limit-without-reset")
+    public void rateLimitWithoutReset() {
+        throw new RateLimitExceededException(100, 0, null);
+    }
+
+    /** Throws {@link ResponseStatusException} — expected HTTP 422. */
+    @GetMapping("/unprocessable")
+    public void unprocessable() {
+        throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     /** Throws {@link ValidationException} with two field rejections — expected HTTP 400. */

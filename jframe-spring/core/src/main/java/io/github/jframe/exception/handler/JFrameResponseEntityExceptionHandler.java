@@ -14,6 +14,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.Instant;
+
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.Ordered;
@@ -87,6 +89,7 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
      * <li>{@code X-RateLimit-Limit} - Maximum requests allowed</li>
      * <li>{@code X-RateLimit-Remaining} - Requests remaining in current window</li>
      * <li>{@code X-RateLimit-Reset} - When the rate limit resets (ISO 8601 format)</li>
+     * <li>{@code Retry-After} - Seconds until the rate limit resets</li>
      * </ul>
      *
      * @param exception the exception
@@ -111,6 +114,8 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
         if (exception.getResetDate() != null) {
             headers.add(X_RATELIMIT_RESET, exception.getResetDate().toString());
         }
+        exception.retryAfterSeconds(Instant.now())
+            .ifPresent(seconds -> headers.add(HttpHeaders.RETRY_AFTER, String.valueOf(seconds)));
 
         return ResponseEntity
             .status(TOO_MANY_REQUESTS)

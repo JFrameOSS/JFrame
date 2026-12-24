@@ -21,8 +21,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.both;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.notNullValue;
 
 /**
@@ -187,7 +190,22 @@ public class ExceptionMappersTest extends UnitTest {
     }
 
     @Test
-    @DisplayName("Should not include X-RateLimit-Reset header when resetDate is null")
+    @DisplayName("Should include Retry-After header with the seconds until the reset date")
+    public void shouldIncludeRetryAfterHeaderWithSecondsUntilResetDate() {
+        // Given: An exception that resets in one minute
+        final RateLimitExceededException exception = new RateLimitExceededException(50, 0, OffsetDateTime.now().plusMinutes(1));
+
+        // When: Mapping the exception
+        final Response response = new RateLimitExceededExceptionMapper().toResponse(exception);
+
+        // Then: Retry-After holds the remaining seconds
+        final String retryAfter = response.getHeaderString("Retry-After");
+        assertThat(retryAfter, is(notNullValue()));
+        assertThat(Long.parseLong(retryAfter), is(both(greaterThan(30L)).and(lessThanOrEqualTo(60L))));
+    }
+
+    @Test
+    @DisplayName("Should not include X-RateLimit-Reset and Retry-After headers when resetDate is null")
     public void shouldNotIncludeResetHeaderWhenResetDateIsNull() {
         // Given: A RateLimitExceededExceptionMapper with null reset date
         final RateLimitExceededExceptionMapper mapper = new RateLimitExceededExceptionMapper();
@@ -196,9 +214,10 @@ public class ExceptionMappersTest extends UnitTest {
         // When: Mapping the exception
         final Response response = mapper.toResponse(exception);
 
-        // Then: X-RateLimit-Reset header is absent
+        // Then: Both headers are absent
         assertThat(response.getStatus(), is(equalTo(429)));
         assertThat(response.getHeaderString("X-RateLimit-Reset"), is(equalTo(null)));
+        assertThat(response.getHeaderString("Retry-After"), is(equalTo(null)));
     }
 
     // -------------------------------------------------------------------------
