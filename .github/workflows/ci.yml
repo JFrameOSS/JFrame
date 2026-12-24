@@ -323,14 +323,14 @@ jobs:
 
       - name: Build Changelog
         id: build_changelog
-        uses: requarks/changelog-action@7ce6be4c4d2233ae2a943694ca34f23aeafa1054 # v1.11.0
+        uses: requarks/changelog-action@bb0f257cc9bf3b652c06448c67233d79121e9cf9 # v1.12.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag: ${{ github.ref_name }}
           writeToFile: false
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           body: ${{ steps.build_changelog.outputs.changes }}
           files: build/reports/cyclonedx/bom.json

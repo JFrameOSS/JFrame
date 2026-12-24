@@ -5,8 +5,8 @@
 **Enterprise-grade utilities for Spring Boot and Quarkus applications**
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
-[![Spring Boot](https://img.shields.io/badge/spring--boot-4.1.2-brightgreen.svg?logo=springboot)](https://spring.io/projects/spring-boot)
-[![Quarkus](https://img.shields.io/badge/quarkus-3.40.1.2-blue.svg?logo=quarkus&logoColor=white)](https://quarkus.io/)
+[![Spring Boot](https://img.shields.io/badge/spring--boot-4.2.1-brightgreen.svg?logo=springboot)](https://spring.io/projects/spring-boot)
+[![Quarkus](https://img.shields.io/badge/quarkus-3.40.2.1-blue.svg?logo=quarkus&logoColor=white)](https://quarkus.io/)
 [![Java](https://img.shields.io/badge/java-21-orange.svg?logo=openjdk&logoColor=white)](https://openjdk.java.net/projects/jdk/21/)
 
 [Features](#-features) •
@@ -46,7 +46,7 @@ JFrame provides structured exception handling, ECS-compliant logging, paginated 
 ### Prerequisites
 
 - Java 21+ (Temurin recommended)
-- Spring Boot 4.1.2+ **or** Quarkus 3.40+
+- Spring Boot 4.2+ **or** Quarkus 3.40+
 - Gradle 9.x
 
 ### Installation
@@ -147,6 +147,7 @@ Newest first. See the [migration index](./docs/migration/README.md) for the full
 
 | Version | Guide | What changed |
 |---------|-------|--------------|
+| 2.0.0 | [Platform Upgrade](./docs/migration/2.0.0-platform-upgrade.md) | **Breaking** — Spring Boot 4.2 minimum, Swagger 3.0 on Jackson 3, forwarded header, redirect and multipart defaults |
 | 2.0.0 | [Lighter Dependencies](./docs/migration/2.0.0-lighter-dependencies.md) | **Breaking** — `ApiStatus` replaces `Response.Status`, predicates replace Hamcrest matchers, Hamcrest, JAX-RS and WebFlux are no longer transitive |
 | 1.9.0 | [Hardening](./docs/migration/1.9.0-hardening.md) | **Breaking** — credential headers masked in outbound logs, `ErrorResponseWriter`/`HttpLogger` signatures, Quarkus `OpenTelemetryConfig` is a `@ConfigMapping` interface |
 | 1.9.0 | [HTTP Client TLS](./docs/migration/1.9.0-http-client-tls.md) | **Breaking** — `HttpClientSSLFactory.createRequestFactory(TlsOptions, int, int)` replaces the boolean signature |

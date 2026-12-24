@@ -11,6 +11,7 @@ import io.github.jframe.tracing.enricher.TracingResponseEnricher;
 import io.github.jframe.tracing.scheduled.TracingScheduledTaskEnricher;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.sdk.autoconfigure.spi.AutoConfigurationCustomizerProvider;
 import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.DisplayName;
@@ -156,6 +157,18 @@ class OpenTelemetryAutoConfigurationBeanRegistrationTest {
         }
 
         @Test
+        @DisplayName("Should NOT register the span processor customiser when jframe.otlp.disabled=true")
+        void shouldNotRegisterSpanProcessorCustomizerWhenOtlpDisabled() {
+            // Given: OTLP explicitly disabled
+            contextRunner.withPropertyValues("jframe.otlp.disabled=true")
+                .run(
+                    ctx ->
+                    // When / Then: no customiser is registered
+                    assertThat(ctx.getBeansOfType(AutoConfigurationCustomizerProvider.class).size(), is(0))
+                );
+        }
+
+        @Test
         @DisplayName("Should start and register TracedRestClientFactory when no RestClient.Builder exists")
         void shouldRegisterTracedRestClientFactoryWithoutRestClientBuilder() {
             // Given: an application without a RestClient.Builder bean
@@ -223,6 +236,17 @@ class OpenTelemetryAutoConfigurationBeanRegistrationTest {
                 assertThat("TracingAspect", ctx.getBean(TracingAspect.class), is(notNullValue()));
                 assertThat("TracingScheduledTaskEnricher", ctx.getBean(TracingScheduledTaskEnricher.class), is(notNullValue()));
             });
+        }
+
+        @Test
+        @DisplayName("Should register the span processor customiser when jframe.otlp.disabled=false")
+        void shouldRegisterSpanProcessorCustomizerWhenOtlpEnabled() {
+            // Given: jframe.otlp.disabled=false
+            otlpEnabledRunner.run(
+                ctx ->
+                // When / Then: the customiser is present
+                assertThat(ctx.getBeansOfType(AutoConfigurationCustomizerProvider.class).size(), is(1))
+            );
         }
 
         @Test

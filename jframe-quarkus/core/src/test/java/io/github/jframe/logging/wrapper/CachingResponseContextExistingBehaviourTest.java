@@ -135,7 +135,6 @@ public class CachingResponseContextExistingBehaviourTest extends UnitTest {
         @Override
         public String getHeaderString(final String name) { return null; }
 
-        @Override
         public boolean containsHeaderString(final String name, final String valueSeparatorRegex,
             final java.util.function.Predicate<String> valuePredicate) {
             return false;

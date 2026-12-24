@@ -51,6 +51,7 @@ Each JFrame minor targets one framework minor.
 
 | JFrame | Spring Boot | Quarkus | Java |
 | --- | --- | --- | --- |
+| 2.0.x | 4.2.x | 3.40.x | 21+ |
 | 1.5.x | 4.1.x | 3.38.x | 21+ |
 | 1.4.x | 4.0.x | 3.34.x | 21+ |
 

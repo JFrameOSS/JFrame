@@ -14,6 +14,7 @@ import io.github.jframe.tracing.enricher.TracingResponseEnricher;
 import io.github.jframe.tracing.scheduled.TracingScheduledTaskEnricher;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.sdk.autoconfigure.spi.AutoConfigurationCustomizerProvider;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -98,6 +99,22 @@ public class OpenTelemetryAutoConfiguration {
         final ApplicationProperties applicationProperties) {
 
         return new TracedRestClientFactory(restClientBuilders, httpFilter, sslFactory, applicationProperties);
+    }
+
+    /**
+     * Keeps trace ids available when traces have no exporter.
+     *
+     * @return the customiser adding a {@link KeepAliveSpanProcessor}
+     */
+    @Bean
+    @ConditionalOnProperty(
+        name = "jframe.otlp.disabled",
+        havingValue = "false"
+    )
+    public AutoConfigurationCustomizerProvider keepAliveSpanProcessorCustomizer() {
+        return customizer -> customizer.addTracerProviderCustomizer(
+            (builder, config) -> builder.addSpanProcessor(new KeepAliveSpanProcessor())
+        );
     }
 
 }

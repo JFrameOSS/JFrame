@@ -1,7 +1,7 @@
 # jframe — AI Reference (llms-full.txt)
 
 > Java 21 enterprise framework library. Group: `io.github.jframeoss`. Version: 1.0.0.
-> Supports **Spring Boot 4.1** and **Quarkus 3.20** via a shared core + adapter architecture.
+> Supports **Spring Boot 4.2** and **Quarkus 3.40** via a shared core + adapter architecture.
 
 ## Module Map
 
