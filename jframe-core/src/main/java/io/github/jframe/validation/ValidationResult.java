@@ -1,5 +1,6 @@
 package io.github.jframe.validation;
 
+import io.github.jframe.exception.core.ValidationException;
 import io.github.jframe.validation.field.FieldRejection;
 
 import java.io.Serial;
@@ -23,6 +24,7 @@ import static org.apache.commons.lang3.builder.ToStringStyle.SHORT_PREFIX_STYLE;
  * <p>Unlike Spring's {@code Errors} interface, {@link ValidationResult} does not bind
  * or require the target object being validated.
  */
+@SuppressWarnings("PMD.TooManyMethods")
 public class ValidationResult implements Serializable {
 
     /** The serial version UID. */
@@ -91,6 +93,17 @@ public class ValidationResult implements Serializable {
      */
     public boolean hasErrors() {
         return !this.errors.isEmpty();
+    }
+
+    /**
+     * Throws if this validation result contains errors.
+     *
+     * @throws ValidationException carrying this validation result, if it contains errors
+     */
+    public void throwIfInvalid() {
+        if (hasErrors()) {
+            throw new ValidationException(this);
+        }
     }
 
     /**

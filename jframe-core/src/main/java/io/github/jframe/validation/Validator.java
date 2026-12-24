@@ -57,9 +57,7 @@ public interface Validator<T> {
      */
     default void validateAndThrow(final T object, final ValidationResult validationResult) {
         validate(object, validationResult);
-        if (validationResult.hasErrors()) {
-            throw new ValidationException(validationResult);
-        }
+        validationResult.throwIfInvalid();
     }
 
     /**

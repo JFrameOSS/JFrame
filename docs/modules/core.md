@@ -159,6 +159,9 @@ if (result.hasErrors()) { /* handle */ }
 
 // Option 2: throw on failure
 validator.validateAndThrow(request);  // throws ValidationException
+
+// Option 3: throw from a result you filled yourself, e.g. in a validator with extra arguments
+result.throwIfInvalid();  // throws ValidationException if it has errors
 ```
 
 ### Hamcrest matcher support

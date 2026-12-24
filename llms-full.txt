@@ -181,6 +181,9 @@ ValidatorBuilder.create()
 HamcrestValidatorBuilder.create()
     .that(value).is(greaterThan(0)).otherwise("field", "error")
     .validate();
+
+// Throw from a ValidationResult you filled yourself
+validationResult.throwIfInvalid(); // throws ValidationException if it has errors
 ```
 
 ## Password Masking
