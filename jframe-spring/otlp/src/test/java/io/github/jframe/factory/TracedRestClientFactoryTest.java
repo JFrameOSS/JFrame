@@ -2,6 +2,7 @@ package io.github.jframe.factory;
 
 import io.github.jframe.autoconfigure.CoreAutoConfiguration;
 import io.github.jframe.autoconfigure.OpenTelemetryAutoConfiguration;
+import io.github.support.SelfSignedKeyStore;
 import io.github.support.UnitTest;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
@@ -14,13 +15,10 @@ import io.opentelemetry.sdk.trace.export.SpanExporter;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.KeyStore;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
@@ -29,8 +27,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import javax.net.ssl.KeyManagerFactory;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
 
 import org.junit.jupiter.api.AfterEach;
@@ -72,7 +68,6 @@ class TracedRestClientFactoryTest extends UnitTest {
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
     private static final Duration LONG_TIMEOUT = Duration.ofSeconds(30);
     private static final String HOST = "127.0.0.1";
-    private static final String PASSWORD = "changeit";
     private static final String BODY = "ok";
     private static final String APP_HEADER = "X-App";
     private static final String CALLER_HEADER = "X-Caller";
@@ -342,38 +337,8 @@ class TracedRestClientFactoryTest extends UnitTest {
     }
 
     private HttpServer aSelfSignedHttpsServer() throws Exception {
-        final Path keyStorePath = tempDir.resolve("server.p12");
-        final Process keytool = new ProcessBuilder(
-            Path.of(System.getProperty("java.home"), "bin", "keytool").toString(),
-            "-genkeypair",
-            "-alias",
-            "server",
-            "-keyalg",
-            "RSA",
-            "-dname",
-            "CN=" + HOST,
-            "-ext",
-            "san=ip:" + HOST,
-            "-storetype",
-            "PKCS12",
-            "-keystore",
-            keyStorePath.toString(),
-            "-storepass",
-            PASSWORD
-        ).inheritIO().start();
-        assertThat("keytool exit code", keytool.waitFor(), is(0));
-
-        final KeyStore keyStore = KeyStore.getInstance("PKCS12");
-        try (InputStream input = Files.newInputStream(keyStorePath)) {
-            keyStore.load(input, PASSWORD.toCharArray());
-        }
-        final KeyManagerFactory keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        keyManagers.init(keyStore, PASSWORD.toCharArray());
-        final SSLContext sslContext = SSLContext.getInstance("TLS");
-        sslContext.init(keyManagers.getKeyManagers(), null, null);
-
         final HttpsServer httpsServer = HttpsServer.create(aLoopbackAddress(), 0);
-        httpsServer.setHttpsConfigurator(new HttpsConfigurator(sslContext));
+        httpsServer.setHttpsConfigurator(new HttpsConfigurator(SelfSignedKeyStore.generate(tempDir, "ip:" + HOST).serverContext()));
         start(httpsServer);
         return httpsServer;
     }

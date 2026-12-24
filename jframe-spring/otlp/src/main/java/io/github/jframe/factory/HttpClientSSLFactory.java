@@ -41,7 +41,7 @@ public class HttpClientSSLFactory {
     private static final Duration ONE_MILLISECOND = Duration.ofMillis(1);
 
     /**
-     * Creates an HTTP request factory.
+     * Creates an HTTP request factory. Zero disables a timeout; negative values are rejected.
      *
      * @param options               TLS trust configuration
      * @param connectTimeoutSeconds connect and connection-request timeout in seconds
@@ -57,7 +57,8 @@ public class HttpClientSSLFactory {
     }
 
     /**
-     * Creates an HTTP request factory. Zero disables a timeout; positive values below one millisecond are rounded up.
+     * Creates an HTTP request factory. Zero disables a timeout, negative values are rejected, and positive values below one
+     * millisecond are rounded up.
      *
      * @param options        TLS trust configuration
      * @param connectTimeout connect and connection-request timeout
@@ -74,6 +75,7 @@ public class HttpClientSSLFactory {
 
     /**
      * Creates an HTTP request factory that only connects to addresses accepted by the guard. Proxied calls are not protected.
+     * Zero disables a timeout; negative values are rejected.
      *
      * @param options        TLS trust configuration
      * @param connectTimeout connect and connection-request timeout
