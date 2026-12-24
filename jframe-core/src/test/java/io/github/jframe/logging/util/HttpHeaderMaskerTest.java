@@ -4,9 +4,12 @@ import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.support.UnitTest;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -27,6 +30,36 @@ class HttpHeaderMaskerTest extends UnitTest {
         assertThat(HttpHeaderMasker.mask("proxy-authorization", "Basic abc", passwordMasker), is("***"));
         assertThat(HttpHeaderMasker.mask("Cookie", "SESSION=abc", passwordMasker), is("***"));
         assertThat(HttpHeaderMasker.mask("Set-Cookie", "SESSION=abc; HttpOnly", passwordMasker), is("***"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+            "X-Api-Key",
+            "Api-Key",
+            "X-Auth-Token",
+            "X-Access-Token",
+            "Private-Token",
+            "X-CSRF-Token",
+            "X-XSRF-Token",
+            "X-Amz-Security-Token"
+        }
+    )
+    @DisplayName("Should mask widely used credential headers regardless of case")
+    void shouldMaskWidelyUsedCredentialHeaders(final String name) {
+        // Given: A credential header that is not a configured field to mask
+
+        // When / Then: The value is fully masked in any case
+        assertThat(HttpHeaderMasker.mask(name, "abc", passwordMasker), is("***"));
+        assertThat(HttpHeaderMasker.mask(name.toLowerCase(Locale.ROOT), "abc", passwordMasker), is("***"));
+        assertThat(HttpHeaderMasker.mask(name.toUpperCase(Locale.ROOT), "abc", passwordMasker), is("***"));
+    }
+
+    @Test
+    @DisplayName("Should keep header whose name only contains a credential header name")
+    void shouldKeepHeaderContainingCredentialHeaderName() {
+        // Given / When / Then: Only exact names are masked by default
+        assertThat(HttpHeaderMasker.mask("X-Api-Key-Id", "abc", passwordMasker), is("abc"));
     }
 
     @Test
