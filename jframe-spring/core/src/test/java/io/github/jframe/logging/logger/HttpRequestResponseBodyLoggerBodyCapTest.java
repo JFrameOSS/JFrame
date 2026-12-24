@@ -34,25 +34,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
-/**
- * Tests for body-size cap enforcement in the four body paths of
- * {@link HttpRequestResponseBodyLogger}:
- * <ol>
- * <li>{@code getTxRequestBody} — inbound servlet request body</li>
- * <li>{@code getTxResponseBody} — inbound servlet response body</li>
- * <li>{@code getCallRequestBody} — outbound client request body</li>
- * <li>{@code getCallResponseBody} — outbound client response body (already correct)</li>
- * </ol>
- *
- * <p><strong>Defect:</strong> only {@code getCallResponseBody} calls
- * {@code HttpBodyUtil.compressBody}; the other three paths mask but never cap.
- *
- * <p>Tests labelled "EXISTING BEHAVIOUR" pass today.
- * Tests labelled "DRIVES FIX" will FAIL (at runtime) because the cap is not applied.
- * Tests referencing the new {@code WrappedContentCachingResponse(response, int)} or
- * {@code ResettableHttpServletRequest(request, response, int)} constructors will also
- * FAIL TO COMPILE until those are added.
- */
+/** Body cap enforcement across all four body logging paths. */
 @DisplayName("Unit Test - Spring HttpRequestResponseBodyLogger body-cap enforcement")
 public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
 
@@ -119,7 +101,7 @@ public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("DRIVES FIX — should truncate to cap when body exceeds configured limit")
+        @DisplayName("should truncate to cap when body exceeds configured limit")
         public void shouldTruncateToCapWhenBodyExceedsConfiguredLimit() throws IOException {
             // Given: 200-byte body and cap = 50
             final int cap = 50;
@@ -138,7 +120,7 @@ public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("DRIVES FIX — should not truncate when body is smaller than cap")
+        @DisplayName("should not truncate when body is smaller than cap")
         public void shouldNotTruncateWhenBodyIsSmallerThanCap() throws IOException {
             // Given: 10-byte body and cap = 100
             final String shortBody = "short body";
@@ -155,7 +137,7 @@ public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("DRIVES FIX — truncation before masking: password beyond cap absent from log")
+        @DisplayName("truncation before masking: password beyond cap absent from log")
         public void shouldNotSeePasswordFieldBeyondCapInLoggedOutput() throws IOException {
             // Given: body = 20 'A's followed by a password field; cap = 20
             final int cap = 20;
@@ -206,7 +188,7 @@ public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("DRIVES FIX — should truncate to cap when response body exceeds cap")
+        @DisplayName("should truncate to cap when response body exceeds cap")
         public void shouldTruncateToCapWhenResponseBodyExceedsCap() throws IOException {
             // Given: 200-byte body cached in wrapper, cap = 50 applied at logger level
             final int cap = 50;
@@ -227,7 +209,7 @@ public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("DRIVES FIX — should not truncate when response body is smaller than cap")
+        @DisplayName("should not truncate when response body is smaller than cap")
         public void shouldNotTruncateWhenResponseBodyIsSmallerThanCap() throws IOException {
             // Given: 10-byte body, cap = 500
             final MockHttpServletResponse underlying = new MockHttpServletResponse();
@@ -246,7 +228,7 @@ public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("DRIVES FIX — truncation before masking: password beyond cap absent from log")
+        @DisplayName("truncation before masking: password beyond cap absent from log")
         public void shouldNotSeePasswordBeyondCapInTxResponseLog() throws IOException {
             // Given: Response body where password is beyond cap = 5
             final int cap = 5;
@@ -292,7 +274,7 @@ public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("DRIVES FIX — should truncate to cap when outbound request body exceeds cap")
+        @DisplayName("should truncate to cap when outbound request body exceeds cap")
         public void shouldTruncateToCapWhenOutboundRequestBodyExceedsCap() {
             // Given: 200-byte body, cap = 30
             final int cap = 30;
@@ -307,7 +289,7 @@ public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("DRIVES FIX — should not truncate when outbound request body is smaller than cap")
+        @DisplayName("should not truncate when outbound request body is smaller than cap")
         public void shouldNotTruncateWhenOutboundRequestBodyIsSmallerThanCap() {
             // Given: 5-byte body, cap = 100
             final byte[] body = "HELLO".getBytes(StandardCharsets.UTF_8);
@@ -321,7 +303,7 @@ public class HttpRequestResponseBodyLoggerBodyCapTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("DRIVES FIX — truncation before masking: password beyond cap absent from log")
+        @DisplayName("truncation before masking: password beyond cap absent from log")
         public void shouldNotSeePasswordBeyondCapInCallRequestLog() {
             // Given: Body where password field is beyond cap = 5
             final int cap = 5;

@@ -41,10 +41,10 @@ public class RequestVoter {
             final String path = request.getServletPath();
             for (final PathDefinition exclusion : exclusions) {
                 final boolean excluded = exclusion.matches(method, path);
-                log.trace("Request'{} {}' matches '{}': '{}'.", method, path, exclusion, excluded);
+                log.trace("Request '{} {}' matches '{}': '{}'.", method, path, exclusion, excluded);
                 if (excluded) {
                     log.trace(
-                        "Request'{} {}' excluded because of match with '{}'.",
+                        "Request '{} {}' excluded because of match with '{}'.",
                         method,
                         path,
                         exclusion

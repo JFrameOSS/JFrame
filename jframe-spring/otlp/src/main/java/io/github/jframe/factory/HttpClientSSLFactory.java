@@ -166,11 +166,7 @@ public class HttpClientSSLFactory {
         return sslContext;
     }
 
-    /**
-     * Configures an insecure {@link TrustManager} which will trust all client and server certificates.
-     *
-     * @return The list with the configured trust manager
-     */
+    /** Returns a trust manager that accepts every certificate. */
     private static TrustManager[] getTrustAllManager() {
         return new TrustManager[] {
             new X509TrustManager() {

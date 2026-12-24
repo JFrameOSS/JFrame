@@ -1,6 +1,5 @@
 package io.github.jframe.tracing.scheduled;
 
-import io.github.jframe.logging.ecs.EcsField;
 import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.scheduled.ScheduledTaskEnricher;
 import io.github.jframe.tracing.SpanNamingUtil;
@@ -70,20 +69,12 @@ public class TracingScheduledTaskEnricher implements ScheduledTaskEnricher {
             return () -> {
                 span.end();
                 scope.close();
-                restoreMdcField(TRACE_ID, previousTraceId);
-                restoreMdcField(SPAN_ID, previousSpanId);
+                EcsFields.tag(TRACE_ID, previousTraceId);
+                EcsFields.tag(SPAN_ID, previousSpanId);
             };
         } catch (final Exception exception) {
             log.warn("Failed to create tracing span for scheduled task: {}", exception.getMessage());
             return () -> {};
-        }
-    }
-
-    private void restoreMdcField(final EcsField field, final String previousValue) {
-        if (previousValue != null) {
-            EcsFields.tag(field, previousValue);
-        } else {
-            EcsFields.clear(field);
         }
     }
 }

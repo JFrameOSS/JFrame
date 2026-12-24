@@ -40,7 +40,7 @@ public class HttpRequestResponseHeadersLogger {
      * @return The headers as string.
      */
     public String getTxRequestHeaders(final HttpServletRequest servletRequest) {
-        final HttpHeaders headers = creatHttpHeaders(servletRequest);
+        final HttpHeaders headers = createHttpHeaders(servletRequest);
         return createHeadersAsString(headers);
     }
 
@@ -51,12 +51,12 @@ public class HttpRequestResponseHeadersLogger {
      * @return The headers as string.
      */
     public String getTxResponseHeaders(final HttpServletResponse servletResponse) {
-        final HttpHeaders headers = creatHttpHeaders(servletResponse);
+        final HttpHeaders headers = createHttpHeaders(servletResponse);
         return createHeadersAsString(headers);
     }
 
     /** Create {@link HttpHeaders} for the {@code request}. */
-    private static HttpHeaders creatHttpHeaders(final HttpServletRequest request) {
+    private static HttpHeaders createHttpHeaders(final HttpServletRequest request) {
         final HttpHeaders headers = new HttpHeaders();
 
         final Enumeration<String> headerNames = request.getHeaderNames();
@@ -72,7 +72,7 @@ public class HttpRequestResponseHeadersLogger {
     }
 
     /** Create {@link HttpHeaders} for the {@code response}. */
-    private static HttpHeaders creatHttpHeaders(final HttpServletResponse response) {
+    private static HttpHeaders createHttpHeaders(final HttpServletResponse response) {
         final HttpHeaders headers = new HttpHeaders();
         for (final String headerName : response.getHeaderNames()) {
             for (final String headerValue : response.getHeaders(headerName)) {
@@ -106,11 +106,6 @@ public class HttpRequestResponseHeadersLogger {
 
     private String createHeadersAsString(final HttpHeaders headers) {
         final StringBuilder builder = new StringBuilder();
-        appendHeaders(builder, headers);
-        return builder.toString();
-    }
-
-    private void appendHeaders(final StringBuilder builder, final HttpHeaders headers) {
         final List<String> headerNames = new ArrayList<>(headers.headerNames());
         Collections.sort(headerNames);
 
@@ -121,5 +116,6 @@ public class HttpRequestResponseHeadersLogger {
                 .append(HttpHeaderMasker.mask(headerName, String.join(", ", headers.get(headerName)), passwordMasker))
                 .append(SYSTEM_NEW_LINE);
         }
+        return builder.toString();
     }
 }

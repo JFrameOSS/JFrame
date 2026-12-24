@@ -7,24 +7,7 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.stereotype.Component;
 
-/**
- * Aspect that measures and logs the execution time of methods annotated with
- * {@link io.github.jframe.logging.aspect.LogExecutionTime}.
- * <p>
- * This aspect uses Spring AOP and Lombok’s {@code @Slf4j} logger to record
- * the duration of a method call in milliseconds.
- * </p>
- *
- * <p><strong>How it works:</strong></p>
- * <ul>
- * <li>Intercepts methods annotated with {@code @LogExecutionTime}.</li>
- * <li>Records the start and end times of method execution.</li>
- * <li>Logs the method name and total execution time in milliseconds.</li>
- * </ul>
- *
- * <p>Useful for performance monitoring and identifying slow methods during
- * development or in production environments.</p>
- */
+/** Logs the duration of methods annotated with {@link io.github.jframe.logging.aspect.LogExecutionTime}. */
 @Slf4j
 @Aspect
 @Component

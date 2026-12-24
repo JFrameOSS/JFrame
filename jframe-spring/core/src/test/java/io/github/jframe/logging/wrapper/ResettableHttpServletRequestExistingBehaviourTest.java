@@ -20,15 +20,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.Mockito.when;
 
-/**
- * EXISTING BEHAVIOUR tests for {@link ResettableHttpServletRequest}.
- *
- * <p>These tests characterise the current correct behaviour that must be preserved
- * by the fix. They compile and pass today.
- *
- * <p>See {@code ResettableHttpServletRequestBodyCapTest} for the DRIVES FIX tests
- * (compilation blockers that define the new API the backend agent must add).
- */
+/** Baseline behaviour of {@link ResettableHttpServletRequest}. */
 @DisplayName("Unit Test - ResettableHttpServletRequest existing correctness")
 public class ResettableHttpServletRequestExistingBehaviourTest extends UnitTest {
 

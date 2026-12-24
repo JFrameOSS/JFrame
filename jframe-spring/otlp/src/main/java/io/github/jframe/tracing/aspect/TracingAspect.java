@@ -1,7 +1,6 @@
 package io.github.jframe.tracing.aspect;
 
 import io.github.jframe.autoconfigure.properties.OpenTelemetryProperties;
-import io.github.jframe.logging.ecs.EcsField;
 import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.jframe.logging.util.HttpUriMasker;
@@ -121,16 +120,8 @@ public class TracingAspect {
             throw throwable;
         } finally {
             span.end();
-            restoreMdcField(TRACE_ID, previousTraceId);
-            restoreMdcField(SPAN_ID, previousSpanId);
-        }
-    }
-
-    private void restoreMdcField(final EcsField field, final String previousValue) {
-        if (previousValue != null) {
-            EcsFields.tag(field, previousValue);
-        } else {
-            EcsFields.clear(field);
+            EcsFields.tag(TRACE_ID, previousTraceId);
+            EcsFields.tag(SPAN_ID, previousSpanId);
         }
     }
 }

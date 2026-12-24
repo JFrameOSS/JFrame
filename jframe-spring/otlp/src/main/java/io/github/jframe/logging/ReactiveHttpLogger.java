@@ -6,9 +6,9 @@ import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
@@ -24,8 +24,6 @@ import static io.github.jframe.util.constants.Constants.Headers.TX_ID_HEADER;
 @Slf4j
 @SuppressWarnings("MultipleStringLiterals")
 public final class ReactiveHttpLogger {
-
-    private static final String UNREADABLE_BODY = "[ERROR_READING_BODY]";
 
     private ReactiveHttpLogger() {
         // Utility class, no instantiation
@@ -63,7 +61,7 @@ public final class ReactiveHttpLogger {
         final PasswordMasker passwordMasker) {
         final LoggedBody loggedBody = new LoggedBody(responseLength);
         final AtomicBoolean logged = new AtomicBoolean();
-        final Consumer<Supplier<String>> logOnce = text -> {
+        final Consumer<Callable<String>> logOnce = text -> {
             if (logged.compareAndSet(false, true)) {
                 logBody(response, text, passwordMasker);
             }
@@ -74,32 +72,23 @@ public final class ReactiveHttpLogger {
             .doOnCancel(() -> logOnce.accept(() -> loggedBody.describeCancelled(passwordMasker)))
             .doOnError(throwable -> {
                 log.warn("Failed to read response body for logging: {}", HttpUriMasker.maskText(throwable.getMessage(), passwordMasker));
-                logOnce.accept(() -> UNREADABLE_BODY);
+                logOnce.accept(() -> LoggedBody.UNREADABLE);
             });
     }
 
-    private static void logBody(final ClientResponse response, final Supplier<String> body, final PasswordMasker passwordMasker) {
+    private static void logBody(final ClientResponse response, final Callable<String> body, final PasswordMasker passwordMasker) {
         try {
             withRequestIds(
                 response,
                 () -> logResponse(
                     response.statusCode(),
                     response.headers().asHttpHeaders(),
-                    bodyOrPlaceholder(body, passwordMasker),
+                    LoggedBody.textOrPlaceholder(body, passwordMasker, log),
                     passwordMasker
                 )
             );
         } catch (final Exception e) {
             log.warn("Failed to log response: {}", HttpUriMasker.maskText(e.getMessage(), passwordMasker));
-        }
-    }
-
-    private static String bodyOrPlaceholder(final Supplier<String> body, final PasswordMasker passwordMasker) {
-        try {
-            return body.get();
-        } catch (final Exception e) {
-            log.warn("Failed to log response body: {}", HttpUriMasker.maskText(e.getMessage(), passwordMasker));
-            return UNREADABLE_BODY;
         }
     }
 

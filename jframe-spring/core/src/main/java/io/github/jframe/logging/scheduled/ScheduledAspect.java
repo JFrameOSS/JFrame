@@ -81,9 +81,8 @@ public class ScheduledAspect {
             log.error("Caught error '{}'.", exception.getMessage(), exception);
             throw exception;
         } finally {
-            final List<AutoCloseable> reversed = new ArrayList<>(closeables);
-            Collections.reverse(reversed);
-            for (final AutoCloseable closeable : reversed) {
+            Collections.reverse(closeables);
+            for (final AutoCloseable closeable : closeables) {
                 try {
                     closeable.close();
                 } catch (final Exception exception) {

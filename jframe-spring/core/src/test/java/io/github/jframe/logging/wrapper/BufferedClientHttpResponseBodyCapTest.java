@@ -19,17 +19,8 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 
-/**
- * DRIVES FIX — tests for the new {@code getCappedBodyAsString(int)} method on
- * {@link BufferedClientHttpResponse}.
- *
- * <p><strong>These tests WILL FAIL TO COMPILE</strong> until the backend agent adds:
- * {@code String getCappedBodyAsString(int maxBytes) throws IOException}
- *
- * <p>See {@link BufferedClientHttpResponseExistingBehaviourTest} for tests that
- * compile and pass today.
- */
-@DisplayName("DRIVES FIX - BufferedClientHttpResponse getCappedBodyAsString")
+/** Tests {@link BufferedClientHttpResponse#getCappedBodyAsString(int)}. */
+@DisplayName("Unit Test - BufferedClientHttpResponse getCappedBodyAsString")
 public class BufferedClientHttpResponseBodyCapTest extends UnitTest {
 
     private static ClientHttpResponse delegateWith(final byte[] body) {

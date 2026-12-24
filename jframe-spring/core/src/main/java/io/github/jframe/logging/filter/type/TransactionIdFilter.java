@@ -35,7 +35,7 @@ public class TransactionIdFilter extends AbstractGenericFilter {
         TransactionId.set(uuid);
         EcsFields.tag(TX_ID, TransactionId.get());
 
-        log.debug("Set '{}' with value '{};.", TX_ID.getKey(), uuid);
+        log.debug("Set '{}' with value '{}'.", TX_ID.getKey(), uuid);
         if (!response.containsHeader(headerName)) {
             response.addHeader(headerName, TransactionId.get());
         }

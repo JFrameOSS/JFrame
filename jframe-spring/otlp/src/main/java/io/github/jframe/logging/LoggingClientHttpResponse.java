@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.http.HttpHeaders;
@@ -23,8 +24,6 @@ import static io.github.jframe.logging.ecs.EcsFieldNames.TX_ID;
  */
 @Slf4j
 class LoggingClientHttpResponse implements ClientHttpResponse {
-
-    private static final String UNREADABLE_BODY = "[ERROR_READING_BODY]";
 
     private final ClientHttpResponse original;
     private final int responseLength;
@@ -89,15 +88,15 @@ class LoggingClientHttpResponse implements ClientHttpResponse {
 
     private void logUnreadable(final Exception exception) {
         log.warn("Failed to read response body for logging: {}", HttpUriMasker.maskText(exception.getMessage(), passwordMasker));
-        logOnce(() -> UNREADABLE_BODY);
+        logOnce(() -> LoggedBody.UNREADABLE);
     }
 
-    private void logOnce(final BodyText text) {
+    private void logOnce(final Callable<String> text) {
         if (!logged.compareAndSet(false, true)) {
             return;
         }
         try {
-            final String bodyText = bodyOrPlaceholder(text);
+            final String bodyText = LoggedBody.textOrPlaceholder(text, passwordMasker, log);
             final HttpStatusCode status = original.getStatusCode();
             HttpLogger.withRequestIds(
                 transactionId,
@@ -109,15 +108,6 @@ class LoggingClientHttpResponse implements ClientHttpResponse {
         }
     }
 
-    private String bodyOrPlaceholder(final BodyText text) {
-        try {
-            return text.get();
-        } catch (final Exception e) {
-            log.warn("Failed to log response body: {}", HttpUriMasker.maskText(e.getMessage(), passwordMasker));
-            return UNREADABLE_BODY;
-        }
-    }
-
     /** Callers may stop at the content length, or not read at all when the status excludes a body. */
     private boolean isComplete() throws IOException {
         final HttpStatusCode status = original.getStatusCode();
@@ -125,14 +115,6 @@ class LoggingClientHttpResponse implements ClientHttpResponse {
             || status.isSameCodeAs(HttpStatus.NO_CONTENT)
             || status.isSameCodeAs(HttpStatus.NOT_MODIFIED);
     }
-
-    /** Gives the text to log for a body. */
-    @FunctionalInterface
-    private interface BodyText {
-
-        String get() throws IOException;
-    }
-
 
     /** The inherited bulk reads and skip all go through {@link #read(byte[], int, int)}. */
     @RequiredArgsConstructor

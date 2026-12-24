@@ -34,7 +34,7 @@ public class RequestIdFilter extends AbstractGenericFilter {
         RequestId.set(uuid);
         EcsFields.tag(REQUEST_ID, RequestId.get());
 
-        log.debug("Set '{}' with value '{};.", REQUEST_ID.getKey(), uuid);
+        log.debug("Set '{}' with value '{}'.", REQUEST_ID.getKey(), uuid);
 
         if (!response.containsHeader(headerName)) {
             response.addHeader(headerName, RequestId.get());

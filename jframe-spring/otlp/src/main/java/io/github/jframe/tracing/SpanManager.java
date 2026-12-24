@@ -24,7 +24,6 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.*;
-import static io.github.jframe.logging.ecs.EcsFieldNames.USER_NAME;
 import static io.github.jframe.util.constants.Constants.Headers.L7_REQUEST_ID;
 
 /**

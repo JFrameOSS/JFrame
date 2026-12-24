@@ -20,32 +20,8 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.Mockito.when;
 
-/**
- * DRIVES FIX — contract tests for {@link ResettableHttpServletRequest} cap-aware API.
- *
- * <p><strong>Status: COMPILE BLOCKER</strong> until the backend agent adds:
- * <ol>
- * <li>{@code ResettableHttpServletRequest(HttpServletRequest, HttpServletResponse, int byteCap)}</li>
- * <li>{@code byte[] getCachedBodyForLogging()}</li>
- * </ol>
- * Once those are added, all tests in this file should pass (none require production logic beyond
- * the new constructor and accessor).
- *
- * <p>The tests are intentionally left in compilation-blocker state. The backend agent should
- * add the new API to make this file compile, and then all tests will pass (green TDD cycle).
- *
- * <p>See {@link ResettableHttpServletRequestExistingBehaviourTest} for tests that compile today.
- *
- * <p><strong>Decisions encoded by these tests:</strong>
- * <ul>
- * <li>cap = -1 → unlimited (no truncation, existing default preserved)</li>
- * <li>cap = 0 → empty logged copy (nothing logged)</li>
- * <li>cap > 0 → logged copy limited to cap bytes</li>
- * <li>getInputStream() ALWAYS returns the full body regardless of cap</li>
- * <li>Multi-byte UTF-8 chars split at cap boundary → partial char is silently dropped; no exception</li>
- * </ul>
- */
-@DisplayName("DRIVES FIX - ResettableHttpServletRequest cap-aware API")
+/** Tests the cap-aware {@link ResettableHttpServletRequest} constructor. */
+@DisplayName("Unit Test - ResettableHttpServletRequest cap-aware API")
 public class ResettableHttpServletRequestBodyCapTest extends UnitTest {
 
     @Mock
@@ -79,14 +55,6 @@ public class ResettableHttpServletRequestBodyCapTest extends UnitTest {
             }
         };
     }
-
-    // NOTE TO BACKEND AGENT:
-    // All tests below use new ResettableHttpServletRequest(request, response, int) and
-    // getCachedBodyForLogging(). These will compile once you add:
-    //   public ResettableHttpServletRequest(HttpServletRequest request, HttpServletResponse response, int byteCap)
-    //   public byte[] getCachedBodyForLogging()
-    // The implementation must: read the full body from the delegate stream, store a capped slice
-    // for logging, and always return the full body from getInputStream().
 
     @Test
     @DisplayName("Should cache full body when cap is -1 (unlimited default)")

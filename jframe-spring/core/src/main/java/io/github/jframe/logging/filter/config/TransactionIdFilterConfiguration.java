@@ -14,46 +14,9 @@ import static io.github.jframe.logging.filter.FilterRegistrator.register;
 import static io.github.jframe.util.constants.Constants.Headers.TX_ID_HEADER;
 
 /**
- * Configuration class for the {@link TransactionIdFilter}.
+ * Registers the {@link TransactionIdFilter}.
  *
- * <p>This configuration enables tracking of business transactions across multiple HTTP requests
- * through a unique transaction identifier. The filter extracts or generates a transaction ID
- * from the HTTP request header and makes it available throughout the request lifecycle via
- * SLF4J MDC (Mapped Diagnostic Context).
- *
- * <p>The transaction ID differs from the request ID in that it spans multiple requests that
- * belong to the same logical business transaction. This is particularly useful for:
- * <ul>
- * <li>Tracking multi-step business processes across service boundaries</li>
- * <li>Correlating requests in asynchronous workflows</li>
- * <li>End-to-end tracing in distributed systems</li>
- * <li>Analyzing business flows in production environments</li>
- * </ul>
- *
- * <h2>Configuration Properties</h2>
- * <p>The filter can be configured using the following properties:
- * <ul>
- * <li>{@code jframe.logging.filters.transaction-id.enabled} - Enable/disable the filter (default: false) —
- * this filter is opt-in and intended as a debugging aid; enable it explicitly when needed</li>
- * <li>{@code jframe.logging.filters.transaction-id.order} - Filter execution order (default: -800)</li>
- * </ul>
- *
- * <h2>Configuration Example</h2>
- * <pre>
- * jframe:
- * logging:
- * filters:
- * transaction-id:
- * enabled: true
- * order: -800
- * </pre>
- *
- * <p>The filter reads the transaction ID from the HTTP header defined by
- * {@link io.github.jframe.util.constants.Constants.Headers#TX_ID_HEADER}.
- * If no transaction ID is present in the incoming request, a new UUID will be generated.
- *
- * @see TransactionIdFilter
- * @see io.github.jframe.util.constants.Constants.Headers#TX_ID_HEADER
+ * <p>Opt-in debugging aid (default disabled); {@code jframe.logging.filters.transaction-id.order} defaults to -800.
  */
 @Slf4j
 @Configuration

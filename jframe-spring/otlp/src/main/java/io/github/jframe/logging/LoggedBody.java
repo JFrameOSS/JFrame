@@ -1,11 +1,14 @@
 package io.github.jframe.logging;
 
 import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicLong;
 
+import org.slf4j.Logger;
 import org.springframework.core.io.buffer.DataBuffer;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -14,6 +17,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * Keeps the start of a body for logging. Safe to describe from another thread, where a cancel signal can come from.
  */
 final class LoggedBody {
+
+    static final String UNREADABLE = "[ERROR_READING_BODY]";
 
     private static final int MAX_BYTES_PER_CHAR = 3;
 
@@ -49,6 +54,16 @@ final class LoggedBody {
 
     private int remainingFor(final int length) {
         return (int) Math.min(length, maxBytes - start.size());
+    }
+
+    /** Returns the text, or {@link #UNREADABLE} when it cannot be made; the failure goes to the caller's log. */
+    static String textOrPlaceholder(final Callable<String> text, final PasswordMasker passwordMasker, final Logger log) {
+        try {
+            return text.call();
+        } catch (final Exception e) {
+            log.warn("Failed to log response body: {}", HttpUriMasker.maskText(e.getMessage(), passwordMasker));
+            return UNREADABLE;
+        }
     }
 
     /** Returns the masked text of a body that was read to its end. */

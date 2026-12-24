@@ -243,7 +243,6 @@ class DateTimeMapperTest extends UnitTest {
 
         // When: Converting null string to OffsetDateTime
         // Then: null is returned — NOT a NullPointerException.
-        //       *** This test WILL FAIL until toOffsetDateTime() is made null-safe ***
         final OffsetDateTime result = dateTimeMapper.toOffsetDateTime(nullTimestamp);
         assertThat(result, is(nullValue()));
     }

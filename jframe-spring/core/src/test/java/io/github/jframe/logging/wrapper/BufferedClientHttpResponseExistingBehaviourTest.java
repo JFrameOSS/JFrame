@@ -19,12 +19,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 
-/**
- * EXISTING BEHAVIOUR tests for {@link BufferedClientHttpResponse}.
- *
- * <p>Compile and pass today. See {@link BufferedClientHttpResponseBodyCapTest}
- * for DRIVES FIX tests (compilation blockers requiring {@code getCappedBodyAsString(int)}).
- */
+/** Baseline behaviour of {@link BufferedClientHttpResponse}. */
 @DisplayName("Unit Test - BufferedClientHttpResponse existing correctness")
 public class BufferedClientHttpResponseExistingBehaviourTest extends UnitTest {
 

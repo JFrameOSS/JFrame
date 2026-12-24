@@ -11,6 +11,8 @@ import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.jframe.exception.resource.ProblemDetails;
 import io.github.jframe.exception.resource.RateLimitErrorResponseResource;
 import io.github.jframe.exception.resource.ValidationErrorResponseResource;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import lombok.experimental.UtilityClass;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -125,11 +127,13 @@ public class ErrorResponseWriter {
             RateLimitHeaders.of(rateLimitException).toSingleValueMap().forEach(response::setHeader);
         }
         final String accept = String.join(",", Collections.list(request.getHeaders(HttpHeaders.ACCEPT)));
-        response.setContentType(ProblemDetails.negotiateMediaType(accept.isEmpty() ? null : accept));
+        response.setContentType(ProblemDetails.negotiateMediaType(accept));
         mapper.writeValue(response.getOutputStream(), resource);
     }
 
     /** {@link ApiError} built from loose values. */
+    @Getter
+    @RequiredArgsConstructor
     private static final class SimpleApiError implements ApiError {
 
         @Serial
@@ -138,26 +142,5 @@ public class ErrorResponseWriter {
         private final String errorCode;
         private final String reason;
         private final ApiStatus httpStatus;
-
-        private SimpleApiError(final String errorCode, final String reason, final ApiStatus httpStatus) {
-            this.errorCode = errorCode;
-            this.reason = reason;
-            this.httpStatus = httpStatus;
-        }
-
-        @Override
-        public String getErrorCode() {
-            return errorCode;
-        }
-
-        @Override
-        public String getReason() {
-            return reason;
-        }
-
-        @Override
-        public ApiStatus getHttpStatus() {
-            return httpStatus;
-        }
     }
 }

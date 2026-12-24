@@ -13,12 +13,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
-import jakarta.servlet.ServletRequest;
-import jakarta.servlet.ServletResponse;
+import java.util.function.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.http.*;
-import org.springframework.http.client.ClientHttpResponse;
 
 import static io.github.jframe.logging.ecs.CallResultTypes.FAILURE;
 import static io.github.jframe.logging.ecs.CallResultTypes.SUCCESS;
@@ -58,8 +56,8 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
         final String requestUri = wrappedRequest.getRequestURI();
         final int contentLength = wrappedRequest.getContentLength();
         // contentType can be null (a GET for example, doesn't have a Content-Type header usually)
-        final String contentType = getContentType(wrappedRequest);
-        final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(contentType);
+        final String contentType = wrappedRequest.getContentType();
+        final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(voter -> voter.mediaTypeMatches(contentType));
         String requestHeaders = "";
         String requestBody = "";
         try {
@@ -114,8 +112,8 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
             EcsFields.tag(CALL_REQUEST_HEADERS, requestHeaders);
 
             // contentType can be null (a GET for example, doesn't have a Content-Type header usually)
-            final MediaType contentType = getContentType(request);
-            final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(contentType);
+            final MediaType contentType = request.getHeaders().getContentType();
+            final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(voter -> voter.mediaTypeMatches(contentType));
             final String requestBody = bodyLogUtil.getCallRequestBody(body);
             addBodyTag(contentTypeCanBeLogged, CALL_REQUEST_BODY, requestBody);
 
@@ -126,16 +124,10 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
                 contentType,
                 contentLength
             );
-            if (contentTypeCanBeLogged && log.isDebugEnabled()) {
-                log.debug(
-                    "Call is:\n{}",
-                    debugLogUtil.getCallRequestDebugOutput(
-                        method,
-                        requestUri,
-                        requestHeaders,
-                        requestBody
-                    )
-                );
+            if (contentTypeCanBeLogged) {
+                log.atDebug()
+                    .addArgument(() -> debugLogUtil.getCallRequestDebugOutput(method, requestUri, requestHeaders, requestBody))
+                    .log("Call is:\n{}");
             }
         } finally {
             EcsFields.clear(
@@ -149,14 +141,8 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
         }
     }
 
-    private boolean contentTypeCanBeLogged(final MediaType contentType) {
-        return mediaTypeVoter.mediaTypeMatches(contentType)
-            && !bodyExcludedMediaTypeVoter.mediaTypeMatches(contentType);
-    }
-
-    private boolean contentTypeCanBeLogged(final String contentType) {
-        return mediaTypeVoter.mediaTypeMatches(contentType)
-            && !bodyExcludedMediaTypeVoter.mediaTypeMatches(contentType);
+    private boolean contentTypeCanBeLogged(final Predicate<MediaTypeVoter> matches) {
+        return matches.test(mediaTypeVoter) && !matches.test(bodyExcludedMediaTypeVoter);
     }
 
     @Override
@@ -177,8 +163,8 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
             final String responseHeaders = headersLogUtil.getTxResponseHeaders(wrappedResponse);
             EcsFields.tag(TX_RESPONSE_HEADERS, responseHeaders);
 
-            final String contentType = getContentType(wrappedResponse);
-            final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(contentType);
+            final String contentType = wrappedResponse.getContentType();
+            final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(voter -> voter.mediaTypeMatches(contentType));
             final String responseBody = bodyLogUtil.getTxResponseBody(wrappedResponse);
             addBodyTag(contentTypeCanBeLogged, TX_RESPONSE_BODY, responseBody);
 
@@ -191,16 +177,17 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
                 contentType,
                 contentLength
             );
-            if (contentTypeCanBeLogged && log.isDebugEnabled()) {
-                log.debug(
-                    "Response is:\n{}",
-                    debugLogUtil.getTxResponseDebugOutput(
-                        servletRequest.getProtocol(),
-                        httpStatus,
-                        responseHeaders,
-                        responseBody
+            if (contentTypeCanBeLogged) {
+                log.atDebug()
+                    .addArgument(
+                        () -> debugLogUtil.getTxResponseDebugOutput(
+                            servletRequest.getProtocol(),
+                            httpStatus,
+                            responseHeaders,
+                            responseBody
+                        )
                     )
-                );
+                    .log("Response is:\n{}");
             }
         } finally {
             EcsFields.clear(LOG_TYPE, TX_RESPONSE_SIZE, TX_RESPONSE_HEADERS, TX_RESPONSE_BODY);
@@ -212,8 +199,8 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
         try {
             EcsFields.tag(LOG_TYPE, LogTypeNames.CALL_RESPONSE_BODY);
 
-            final MediaType contentType = getContentType(response);
-            final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(contentType);
+            final MediaType contentType = response.getHeaders().getContentType();
+            final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(voter -> voter.mediaTypeMatches(contentType));
             final String responseBody = bodyLogUtil.getCallResponseBody(response);
             addBodyTag(contentTypeCanBeLogged, CALL_RESPONSE_BODY, responseBody);
 
@@ -224,11 +211,7 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
             EcsFields.tag(CALL_RESPONSE_HEADERS, responseHeaders);
 
             final HttpStatusCode httpStatus = response.getStatusCode();
-            if (httpStatus.is2xxSuccessful() || httpStatus.is3xxRedirection()) {
-                EcsFields.tag(CALL_STATUS, SUCCESS);
-            } else {
-                EcsFields.tag(CALL_STATUS, FAILURE);
-            }
+            EcsFields.tag(CALL_STATUS, httpStatus.is2xxSuccessful() || httpStatus.is3xxRedirection() ? SUCCESS : FAILURE);
 
             log.debug(
                 "Got response '{}' with content type '{}' and size of '{}' bytes.",
@@ -236,12 +219,11 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
                 contentType,
                 contentLength
             );
-            if (contentTypeCanBeLogged && log.isDebugEnabled()) {
-                log.debug(
-                    "Got response '{}':\n{}",
-                    httpStatus,
-                    debugLogUtil.getCallResponseDebugOutput(responseHeaders, responseBody)
-                );
+            if (contentTypeCanBeLogged) {
+                log.atDebug()
+                    .addArgument(httpStatus)
+                    .addArgument(() -> debugLogUtil.getCallResponseDebugOutput(responseHeaders, responseBody))
+                    .log("Got response '{}':\n{}");
             }
         } finally {
             EcsFields.clear(
@@ -253,31 +235,7 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
         }
     }
 
-    private static void addBodyTag(final boolean contentTypeCanBeLogged, final EcsFieldNames tag, final String responseBody) {
-        if (contentTypeCanBeLogged) {
-            EcsFields.tag(tag, responseBody);
-        } else {
-            EcsFields.tag(tag, "invalid mime type for logging");
-        }
-    }
-
-    private static MediaType getContentType(final HttpRequest request) {
-        return getContentType(request.getHeaders());
-    }
-
-    private static MediaType getContentType(final ClientHttpResponse response) {
-        return getContentType(response.getHeaders());
-    }
-
-    private static MediaType getContentType(final HttpHeaders httpHeaders) {
-        return httpHeaders.getContentType();
-    }
-
-    private static String getContentType(final ServletRequest wrappedRequest) {
-        return wrappedRequest.getContentType();
-    }
-
-    private static String getContentType(final ServletResponse response) {
-        return response.getContentType();
+    private static void addBodyTag(final boolean contentTypeCanBeLogged, final EcsFieldNames tag, final String body) {
+        EcsFields.tag(tag, contentTypeCanBeLogged ? body : "invalid mime type for logging");
     }
 }
