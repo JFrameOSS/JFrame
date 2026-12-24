@@ -38,7 +38,8 @@ Custom filters: `addField(field, column, SearchFilter, sortable)`; see the core 
 
 **Methods:**
 - `toSearchCriteria(List<SearchInput>)` → `List<SearchCriterium>`
-- `toSort(List<SortableColumn>)` → Panache `Sort` (returns null if empty)
+- `toSort(List<SortableColumn>)` → Panache `Sort` (`Sort.empty()` if null or empty)
+- `resolveSort(input)` → `PanacheResolvedSort` (`getPage()`, `getSort()`, `getAppliedSort()`); validates page and sort, adds the tiebreaker to a non-empty sort
 
 ## Repository
 
@@ -83,12 +84,7 @@ public class UserPageMapper extends QuarkusPageMapper<User, UserDto> {
 
 ## SQL Query Logging
 
-`DatasourceProxyProducer` — CDI producer (`@Alternative @Priority(1)`) wraps Agroal `DataSource` with `ProxyDataSource`.
-
-Enable via:
-```properties
-quarkus.arc.selected-alternatives=io.github.jframe.datasource.config.DatasourceProxyProducer
-```
+`DatasourceProxyProducer` — CDI producer (`@Alternative @Priority(1)`) wraps the Agroal `DataSource` with `ProxyDataSource`. Active without configuration.
 
 Uses `PrettyQueryEntryCreator` (Hibernate FormatStyle) + `DefaultQueryExecutionListener`.
 

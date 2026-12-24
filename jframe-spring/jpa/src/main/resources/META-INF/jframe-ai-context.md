@@ -40,6 +40,8 @@ Custom filters: `addField(field, column, SearchFilter, sortable)`; see the core 
 **Methods:**
 - `toSearchCriteria(List<SearchInput>)` → `List<SearchCriterium>`
 - `toSort(List<SortableColumn>)` → Spring `Sort`
+- `toSearchSpecification(input)` → `JpaSearchSpecification`
+- `resolveSort(input)` → `ResolvedSort` (`getPageable()`, `getAppliedSort()`); validates page and sort, adds the tiebreaker to a non-empty sort
 
 ## Paginated Search Service
 
@@ -93,13 +95,6 @@ public interface UserRepository extends
 
 Entities must implement `PageableItem` (marker interface from jframe-core).
 
-## No Auto-Configuration
+## Auto-Configuration
 
-This module has no `@AutoConfiguration`. Add manually:
-
-```java
-@Configuration
-@EnableJpaRepositories(basePackages = "com.mycompany.repository")
-@EntityScan(basePackages = "com.mycompany.entity")
-public class JpaConfig {}
-```
+Only `DatasourceProxyConfiguration` (SQL logging) is auto-configured. Set up repositories and entities as usual in Spring Boot.

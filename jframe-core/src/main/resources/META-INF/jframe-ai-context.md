@@ -10,8 +10,16 @@ RuntimeException
       ├─ HttpException (+ ApiStatus, + errorCode, + errorReason, + ApiError constructor)
       │   ├─ BadRequestException (400)
       │   ├─ ResourceNotFoundException (404)
-      │   └─ RateLimitExceededException (429, + limit/remaining/resetDate, `retryAfterSeconds(now)`)
-      └─ ValidationException (+ ValidationResult with List<ValidationError>)
+      │   ├─ RateLimitExceededException (429, + limit/remaining/resetDate, `retryAfterSeconds(now)`)
+      │   ├─ SearchCriteriumException (400)
+      │   ├─ InvalidSortException (400, + rejectedField, sortableFields)
+      │   ├─ InvalidSearchException (400, + rejectedField, rejectedValue, searchableFields)
+      │   └─ InvalidPageException (400, + rejectedParameter, rejectedValue)
+      ├─ ValidationException (+ ValidationResult with List<ValidationError>)
+      └─ DecryptionException
+
+IllegalArgumentException
+  └─ InvalidFieldValueException
 ```
 
 **Error Response Resources** — DTOs for RFC 9457 Problem Details JSON responses:
@@ -23,6 +31,7 @@ RuntimeException
 - `InvalidSearchErrorResponseResource` — adds searchableFields extension
 - `InvalidPageErrorResponseResource` — adds rejectedParameter, rejectedValue extensions
 - `ExceptionResponseFactory` — functional interface to create responses from exceptions
+- `ProblemDetails` — RFC 9457 helpers (type URI, title from status, media type negotiation)
 
 `ApiStatus.fromStatusCode(int)` returns `Optional<ApiStatus>`; `UNPROCESSABLE_CONTENT` is 422.
 
@@ -100,7 +109,7 @@ Type-safe, framework-agnostic search criteria system.
 | `ENUM` | `EnumField` | `= enum` | `!value` prefix |
 | `MULTI_ENUM` | `MultiEnumField` | `IN (enums)` | No |
 | `BOOLEAN` | `BooleanField` | `= true/false` | No |
-| `DATE` | `DateField` | `>= from AND <= to` | No |
+| `DATE` | `DateField` | `>= from AND/OR <= to` | No |
 | `NUMERIC` | `NumericField` | `= number` | `!value` prefix |
 | `MULTI_NUMERIC` | `MultiNumericField` | `IN (numbers)` | No |
 | `NUMERIC_RANGE` | `NumericRangeField` | `>= from AND/OR <= to` | No |
@@ -151,6 +160,7 @@ PageResource<T> {
     long totalElements;
     int totalPages, pageSize, pageNumber;
     List<T> content;
+    AppliedSort appliedSort; // {field, direction, defaultApplied}
 }
 ```
 
@@ -202,7 +212,7 @@ Built-in maskers: `JsonPasswordMasker`, `UriQueryStringPasswordMasker`.
 
 - `OtlpDefaults` — shared defaults: url=`http://localhost:4318`, timeout=`10s`, sampling=`1.0`, excluded=`health,actuator,ping,status,info,metrics`
 - `SpanNamingUtil.resolveClassName("UserService_Subclass")` → `"UserService"` (strips CDI/CGLIB proxy suffixes)
-- `MethodExclusionRules.isExcluded(name, configSet)` — excludes getters/setters, toString/hashCode/equals, and configured methods
+- `MethodExclusionRules.isExcluded(name, configSet)` — excludes toString, hashCode, equals, clone and configured method names
 
 ## Security
 
@@ -251,6 +261,12 @@ String text = keyRing.decrypt(stored);
 - Failed decryption → `DecryptionException` (message never includes value, key id or key material); invalid configuration (bad or reused key id, bad key, second legacy key) → `IllegalArgumentException` at creation.
 - Not provided: key loading or storage, bulk re-encryption, JPA converter.
 
+## Request-Scoped Cache
+
+`RequestScopedCache<K, V>` (`io.github.jframe.cache`) — extend and implement `K getId(V)`. Declare the scope on the subclass: Spring `@Component` + `@RequestScope`; Quarkus `@RequestScoped` (startup fails without a scope).
+
+Methods: `put`, `putAll`, `get` (Optional), `getOrLoad(id, loader returning Optional)`, `getAll`, `getAllOrLoad(ids, loader)`, `contains`, `size`, `remove`, `clear`.
+
 ## SQL Logging Control
 
 ```java
@@ -262,9 +278,9 @@ try (var s = SqlStatementLogging.suppress()) {
 ## Utilities
 
 - `AmountUtils` — null-safe `BigDecimal` normalization guaranteeing minimum scale of two
-- `Constants.Headers` — TX_ID_HEADER, REQ_ID_HEADER, rate limit headers (TRACE_ID_HEADER and SPAN_ID_HEADER removed)
-- `Constants.DateTime` — EUROPE_AMSTERDAM zone, ISO formatter, epoch start
-- `RequestId` / `TransactionId` — ThreadLocal UUID storage
-- `PathDefinition` — Ant-style path matcher (`/api/**`, `/user/*`, `/item/?`)
+- `Constants.Headers` — TX_ID_HEADER (`x-transaction-id`), REQ_ID_HEADER (`x-request-id`), L7_REQUEST_ID, rate limit headers
+- `Constants.DateTime` — EUROPE_AMSTERDAM zone
+- `RequestId` / `TransactionId` — InheritableThreadLocal UUID storage
+- `PathDefinition` — Ant-style path matcher (`/api/**`, `/user/*`, `/item/?`), optionally per method
 - `HttpBodyUtil` — truncate + mask request/response bodies for logging
-- `JsonUtil`, `ModelConverter`, `IndentUtil`, `ConverterUtil`
+- `ObjectMappers`, `ModelConverter`, `AbstractModelConverter`, `IndentUtil`

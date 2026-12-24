@@ -4,7 +4,7 @@
 
 ## Auto-Instrumentation
 
-`TracingAspect` — `@Aspect` auto-traces methods in `@Service`, `@Controller`, `@RestController`, and `@Traced` classes.
+`TracingAspect` — `@Aspect` auto-traces methods in `@Service`, `@Controller`, `@RestController`, and `@Traced` classes, when `jframe.otlp.disabled=false`.
 
 **Auto-excluded methods:** `get*()`, `set*()`, `is*()`, `toString()`, `hashCode()`, `equals(..)`.
 **Configurable exclusions:** `jframe.otlp.excluded-methods` (default: health, actuator, ping, status, info, metrics).
@@ -15,8 +15,8 @@
 |-----------|--------|
 | `service.name` | Resolved class name (proxy suffixes stripped) |
 | `service.method` | Method name |
-| `http.remote_user` | Spring Security subject |
-| `tx.id` | Transaction ID from MDC |
+| `enduser.id` | User name from MDC, else `ANONYMOUS` |
+| `transaction.id` | Transaction ID from MDC |
 | `request.id` | Request ID from MDC |
 
 ### @Traced Annotation
@@ -29,17 +29,19 @@ Prefix: `jframe.otlp` (OpenTelemetryProperties)
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `disabled` | boolean | `false` | Disable tracing |
+| `disabled` | boolean | `true` | Disable tracing |
 | `url` | String | `http://localhost:4318` | OTLP endpoint |
 | `timeout` | String | `10s` | Export timeout (pattern: `\d+[smh]`) |
 | `exporter` | String | `otlp` | Exporter type: otlp, jaeger, zipkin |
 | `samplingRate` | double | `1.0` | Trace sampling rate (0.0–1.0) |
 | `excludedMethods` | Set | health, actuator, ping, status, info, metrics | Methods to exclude |
-| `propagators` | String | *REMOVED* | Quarkus only; Spring uses W3C TraceContext by default |
+| `samplerType` | — | `parentbased_traceidratio` | Sampler (`sampler-type`) |
+| `excludedResourceAttributes` | Set | `process.command_args`, `process.command_line`, `process.executable.path` | Resource attributes not exported |
+| `traces.enabled`, `metrics.enabled`, `logs.enabled` | boolean | `true` | Per-signal export |
 
 ## Auto-Configuration
 
-`OpenTelemetryAutoConfiguration` — registers `Tracer` bean when `jframe.otlp.disabled=false`.
+`OpenTelemetryAutoConfiguration` — registers `Tracer`, `TracingAspect`, `SpanManager` and `TracingResponseEnricher` when `jframe.otlp.disabled=false`. `HttpFilter`, `HttpClientSSLFactory`, `TracedRestClientFactory`, `@LogExecutionTime` and `UserIdentityFilter` do not depend on it.
 
 **Default config in jframe-properties.yml:**
 - Auto-instrumentation: JDBC, spring-web, spring-webmvc, kafka, mongo, r2dbc, logback-mdc
@@ -82,9 +84,14 @@ Exceptions recorded on spans have user info and sensitive query values masked in
 
 `TracingResponseEnricher` — adds trace/span IDs to error responses, records exceptions on current span with HTTP attributes.
 
+## User identity filter
+
+`UserIdentityFilter` — tags `user.name` and `user.roles` in MDC. `jframe.logging.filters.user-identity.enabled` (default `true`), `.order` (default `100`).
+
 ## Execution Timer
 
 ```java
+// Spring only
 @LogExecutionTime
 public void slowMethod() { ... }
 // Logs: [Execution Timer] Method 'slowMethod' took 123ms

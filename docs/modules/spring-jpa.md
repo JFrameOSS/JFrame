@@ -216,9 +216,9 @@ public class AdminUserController {
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `resolveSort(SortablePageInput)` | `ResolvedSort` | **Preferred.** Validates sort and page (throws `InvalidSortException` / `InvalidPageException`), applies `defaultSort()` when empty, appends tiebreaker, returns `ResolvedSort` with pageable, `AppliedSort`, columns, and virtual flag. |
+| `resolveSort(SortablePageInput)` | `ResolvedSort` | **Preferred.** Validates sort and page (throws `InvalidSortException` / `InvalidPageException`), applies `defaultSort()` when empty, appends the tiebreaker to a non-empty sort, returns `ResolvedSort` with pageable, `AppliedSort`, columns, and virtual flag. |
 | `toPageable(SortablePageInput)` | `Pageable` | Delegates to `resolveSort()`. Throws `InvalidSortException` / `InvalidPageException` on invalid input. Falls back to `getDefaultPageSize()` when page size ≤ 0. |
-| `toSort(List<SortableColumn>)` | `Sort` | Strict: unknown field or invalid direction → `InvalidSortException`. Returns `Sort.unsorted()` for null/empty input after applying tiebreaker rules. |
+| `toSort(List<SortableColumn>)` | `Sort` | Strict: unknown field or invalid direction → `InvalidSortException`. Returns `Sort.unsorted()` for null/empty input, without a tiebreaker. |
 | `toSearchSpecification(SortablePageInput)` | `JpaSearchSpecification<T>` | Builds a specification from the input's search criteria. |
 | `toSearchSpecification(SortablePageInput, String, Object)` | `Specification<T>` | Same as above, ANDed with an equality predicate on the given field path. Supports nested paths (`"tenant.id"`). |
 | `getDefaultPageSize()` | `int` | Returns `20`. Override in subclass to change the default. Applied when `pageSize <= 0`. |
@@ -287,7 +287,7 @@ Always pass the specification from `toSearchSpecification(input)` together with 
 ResolvedSort resolved = metaData.resolveSort(input);
 Page<User> page = repo.findAll(spec, resolved.getPageable());
 PageResource<UserDto> resource = SpringPageAdapter.toPageResource(page, resolved.getAppliedSort());
-// resource.getAppliedSort() → { field, direction, isDefault }
+// resource.getAppliedSort() → { field, direction, defaultApplied }
 ```
 
 ### Overriding page size defaults
@@ -389,7 +389,7 @@ Generates `role != 'DISABLED' OR role IS NULL` instead of `role = 'DISABLED'`.
 | `NUMERIC_RANGE` | `>= ? AND/OR <= ?` | Numeric range (from/to, both nullable) |
 | `BOOLEAN` | `= ?` | Boolean flag |
 | `NULL_CHECK` | `IS NOT NULL` / `IS NULL` | Null check (`true` = not null) |
-| `DATE` | `>= ? AND <= ?` | Date range (from/to) |
+| `DATE` | `>= ? AND/OR <= ?` | Date range (from/to) |
 | `ENUM` | `= ?` | Single enum value |
 | `MULTI_ENUM` | `IN (?, ?, ...)` | Multiple enum values |
 | `UUID` | `= ?`; with `!`: `!= ? OR IS NULL` | UUID identifiers |

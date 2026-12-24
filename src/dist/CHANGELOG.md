@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Upgrading from 1.9.0: see the [upgrade guide](../../docs/migration/2.0.0-upgrading.md).
+
 ### Added
 
 - **`ValidationResult.throwIfInvalid()`** — throws `ValidationException` when the result has errors
@@ -25,19 +27,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **BREAKING: Spring Boot 4.2 is the minimum** (4.2.1, was 4.1.3) for the Spring modules; see [platform upgrade guide](../../docs/migration/2.0.0-platform-upgrade.md)
-- **BREAKING: Swagger 3.0 and springdoc 3.3** (were 2.2.56 and 3.2.0) — `swagger-annotations-jakarta` is now `swagger-annotations`, Swagger mappers use Jackson 3 and getters such as `getETag()` are documented as `ETag`; see [platform upgrade guide](../../docs/migration/2.0.0-platform-upgrade.md)
-- **Spring Boot 4.2 defaults** — `X-Forwarded-Prefix` ignored, Tomcat relative redirects and WebFlux multipart limits; see [platform upgrade guide](../../docs/migration/2.0.0-platform-upgrade.md)
-- **OpenTelemetry instrumentation 2.34.0** (was 2.28.1) — new span attributes and connection pool metric names; see [platform upgrade guide](../../docs/migration/2.0.0-platform-upgrade.md)
+- **BREAKING: Spring Boot 4.2 is the minimum** (4.2.1, was 4.1.3) for the Spring modules; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **BREAKING: Swagger 3.0 and springdoc 3.3** (were 2.2.56 and 3.2.0) — `swagger-annotations-jakarta` is now `swagger-annotations`, Swagger mappers use Jackson 3 and getters such as `getETag()` are documented as `ETag`; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **Spring Boot 4.2 defaults** — `X-Forwarded-Prefix` ignored, Tomcat relative redirects and WebFlux multipart limits; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **OpenTelemetry instrumentation 2.34.0** (was 2.28.1) — new span attributes and connection pool metric names; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
 - **Quarkus 3.40.2.1** (was 3.40.1.2); Quarkus modules compile against JAX-RS 3.1 (was 4.0)
 - **Other dependencies** — Jackson 3.3.1, Logback 1.6.10, datasource-proxy 1.11.2
 - **BREAKING: `SearchType`** gains `UUID`, `DECIMAL` and `CUSTOM`; exhaustive switches need the new constants
-- **BREAKING: `ApiStatus` replaces `Response.Status`** in `ApiError`, `HttpException` and `JFrameErrorCode`; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
-- **BREAKING: Validation takes `Predicate`** instead of Hamcrest `Matcher` in `ValidationResult` and `FieldRejection`; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
-- **BREAKING: `WebClient` support moved** — `HttpFilter.getExchangeFilter` to `ReactiveHttpFilter` and `HttpLogger.logReactiveResponse` to `ReactiveHttpLogger`; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
-- **BREAKING: `SpanManager.injectTraceContext`** takes a carrier and a `TextMapSetter`; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
-- **BREAKING: `SpanManager`, `TracingResponseEnricher` and `DefaultRequestResponseLogger` constructors**, and `CoreAutoConfiguration.requestResponseLogger(...)`, take a `PasswordMasker`; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
-- **BREAKING: Blank `NUMERIC` search values** are rejected with 400 (was: filtered on 0); see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md#6-blank-numeric-search-values)
+- **BREAKING: `ApiStatus` replaces `Response.Status`** in `ApiError`, `HttpException` and `JFrameErrorCode`; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **BREAKING: Validation takes `Predicate`** instead of Hamcrest `Matcher` in `ValidationResult` and `FieldRejection`; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **BREAKING: `WebClient` support moved** — `HttpFilter.getExchangeFilter` to `ReactiveHttpFilter` and `HttpLogger.logReactiveResponse` to `ReactiveHttpLogger`; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **BREAKING: `SpanManager.injectTraceContext`** takes a carrier and a `TextMapSetter`; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **BREAKING: `SpanManager`, `TracingResponseEnricher`, `TracingAspect` and `DefaultRequestResponseLogger` constructors**, and `CoreAutoConfiguration.requestResponseLogger(...)`, take a `PasswordMasker`; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **BREAKING: Blank `NUMERIC` search values** are rejected with 400 (was: filtered on 0); see [upgrade guide](../../docs/migration/2.0.0-upgrading.md#search-both)
+- **BREAKING: Quarkus 4xx `errorCode` values** match Spring for 413, 414, 418, 421 to 426 (and 422, was `422`); `detail` changes too; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **BREAKING: `RequestScopedCache`** moved to `jframe-core` (same package); Quarkus subclasses must declare `@RequestScoped`; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
+- **`RequestScopedCache.getAllOrLoad`** (Spring) always throws for a `null` `batchLoader`
+- **`RestClient` and `RestTemplate` response logging** — logged once the body is read or the response closed, with new truncation markers; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
 - **422 responses** — Problem Details `title` is "Unprocessable Content" (was "Client Error")
 - **Empty `WebClient` response bodies** — reach the caller as empty; `bodyToMono(String.class)` used to give `""`
 - **`WebClient` response logging** — logged once the body is read, released, cancelled or has failed, not at all if never subscribed to
@@ -45,7 +51,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- **BREAKING: Transitive Hamcrest, JAX-RS and WebFlux** — declare the ones you use; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
+- **BREAKING: `Constants` members** — `Percentages`, `CSVConstants`, `Time`, `KeyGeneration`, `Encoder`, `Intervals`, `Headers.X_CLIENT_VERSION`, `Protocols.HTTP` and `HTTPS`, `Characters.HYPHEN`, `DateTime.DEFAULT_TIMEZONE`, `FORMATTER` and `START_OF_EPOCH`
+- **BREAKING: `FieldRejection.or(...)` with arguments** — use `orWhen(...)`; the no-argument `or()` stays
+- **BREAKING: `AbstractSearchMetaData.getFactories()`**
+- **BREAKING: `BufferedClientHttpResponse(ClientHttpResponse, int)`** constructor (Spring)
+- **BREAKING: Quarkus `InvalidPageExceptionMapper`, `InvalidSortExceptionMapper` and `InvalidSearchExceptionMapper`** — `HttpExceptionMapper` returns the same responses
+- **BREAKING: Transitive Hamcrest, JAX-RS and WebFlux** — declare the ones you use; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md)
 
 ### Fixed
 
@@ -53,19 +64,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Outbound trace context** — called services now appear under the client span, in the same trace
 - **`WebClient` `traceparent`** — an existing header is replaced instead of duplicated
 - **`WebClient` spans** — failed calls end with an error, cancelled calls end without error status; the span ends when response headers arrive, so later body failures are not marked
-- **`WebClient` MDC** — the call's transaction and request ids are no longer left on the thread after the response; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md#mdc-after-a-response)
+- **`WebClient` MDC** — the call's transaction and request ids are no longer left on the thread after the response; see [upgrade guide](../../docs/migration/2.0.0-upgrading.md#webclient-spring)
 - **`WebClient` response bodies** — streamed to the caller, so logging no longer fails bodies above 256 KB; body read errors reach the caller unchanged; response cookies are kept when logging is on
 - **Client spans** — current while a `RestClient` or `RestTemplate` call executes; for `WebClient` only until `subscribe` returns
-- **Quarkus 422** — `errorCode` is `UNPROCESSABLE_CONTENT` (was `422`), with the same `detail` as Spring
+- **Spring request logging context** (response body, URI, status, duration) no longer leaks to the next request on the same thread
+- **Quarkus correlation ids** — returned after thread switches, on unmatched paths and on aborted requests; logging context is cleared after each request
+- **Date and numeric range filters** join nested columns once
+- **Rate limit headers** (Spring) — and body fields, also sent on errors written by `ErrorResponseWriter`, for example from filters
 
 ### Security
 
 - **Credential headers** — `X-Api-Key`, `Api-Key`, `X-Auth-Token`, `X-Access-Token`, `Private-Token`, `X-CSRF-Token`, `X-XSRF-Token` and `X-Amz-Security-Token` are masked by default
+- **Default masked fields** (Spring) — `client_secret` and `secret` were not masked by default in releases 0.2.0 to 1.9.0; all four documented fields now are. Check existing logs and rotate exposed values. Own `jframe.logging.fields-to-mask` lists and Quarkus are unaffected
 - **Header logging** — `Authorization`, `Cookie` and other credential headers were logged in clear text by Spring (inbound and `LoggingClientHttpRequestInterceptor`; releases 0.2.0 to 1.9.0) and Quarkus (inbound; 1.0.0 to 1.9.0); they are now masked. Check existing logs for credentials and rotate any that were exposed
-- **URL secrets** — masked in span query attributes, `HttpFilter`, `ReactiveHttpFilter` and Spring `LoggingClientHttpRequestInterceptor` request logs, and Quarkus outbound logs
+- **URL secrets** — masked in span query attributes, `HttpFilter`, `ReactiveHttpFilter` and Spring `LoggingClientHttpRequestInterceptor` request logs, and Quarkus outbound logs; URL credentials are also masked in exceptions recorded on spans
 - **Apache Tomcat 11.0.30** (was 11.0.27) — fixes [CVE-2026-118028](https://tomcat.apache.org/security-11.html) (`RewriteValve` rules do not stop processing) and other Tomcat advisories
 - **springdoc 3.3.1** — fixes [GHSA-x95v-pjqx-w86x](https://github.com/springdoc/springdoc-openapi/security/advisories/GHSA-x95v-pjqx-w86x): a request's `Host` header could leak into the OpenAPI description served to other clients
 - **OpenTelemetry API 1.68.0** (Spring modules, was 1.62.0) — fixes [CVE-2026-118259](https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m), excessive CPU use when parsing `tracestate`. Quarkus OTLP modules still resolve 1.62.0; see [known issues](../../docs/modules/quarkus-otlp.md#known-issues)
+
+### Known limitations
+
+- **Quarkus response bodies** are not logged, and `jframe.logging.response-length` has no effect there; planned for 2.1.0
 
 ## [1.9.0] — 2026-11-19
 

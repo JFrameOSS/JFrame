@@ -15,7 +15,8 @@ RuntimeException
     │   ├── InvalidSortException          (400, + rejectedField, + sortableFields)
     │   ├── InvalidSearchException        (400, + rejectedField, + rejectedValue, + searchableFields; keeps parse cause)
     │   └── InvalidPageException          (400, + rejectedParameter, + rejectedValue)
-    └── ValidationException (+ ValidationResult)
+    ├── ValidationException (+ ValidationResult)
+    └── DecryptionException             (thrown by EncryptionKeyRing)
 
 IllegalArgumentException
 └── InvalidFieldValueException           (+ rejectedValue truncated to 100 chars — thrown by field types, not HTTP)
@@ -242,13 +243,21 @@ All classes in `io.github.jframe.datasource.search.fields` are `final`.
 
 **Input:**
 ```java
+SearchInput status = new SearchInput();
+status.setFieldName("status");
+status.setTextValue("ACTIVE");
+
+SearchInput name = new SearchInput();
+name.setFieldName("name");
+name.setTextValue("john");
+
 SortablePageInput input = new SortablePageInput();
 input.setPageNumber(0);
 input.setPageSize(20);
 input.setSortOrder(List.of(new SortableColumn("name", "ASC")));
 input.setSearchInputs(List.of(
-    new SearchInput("status", "ACTIVE"),
-    new SearchInput("name", "john")
+    status,   // SearchInput with fieldName "status", textValue "ACTIVE"
+    name      // SearchInput with fieldName "name", textValue "john"
 ));
 ```
 
@@ -284,6 +293,30 @@ TransactionId.remove();
 ```
 
 Both use `InheritableThreadLocal` — child threads inherit the parent's values.
+
+## Request-scoped cache
+
+`RequestScopedCache<K, V>` (`io.github.jframe.cache`) caches entities for one request. Extend it and implement `getId(V)`.
+
+Declare the scope on your subclass:
+
+| Framework | Annotations |
+|-----------|-------------|
+| Spring | `@Component` and `@RequestScope` |
+| Quarkus | `@RequestScoped` |
+
+```java
+@Component
+@RequestScope
+public class UserCache extends RequestScopedCache<UUID, User> {
+    @Override
+    protected UUID getId(User user) {
+        return user.getId();
+    }
+}
+```
+
+Methods: `put`, `putAll`, `get`, `getOrLoad`, `getAll`, `getAllOrLoad`, `contains`, `size`, `remove` and `clear`.
 
 ## ECS/MDC logging
 
@@ -421,7 +454,7 @@ public class UserConverter extends AbstractModelConverter<UserEntity, UserDto> {
     }
 
     @Override
-    protected void doConvert(UserEntity source, UserDto target) {
+    public void convert(UserEntity source, UserDto target) {
         target.setName(source.getName());
     }
 }
@@ -430,7 +463,8 @@ public class UserConverter extends AbstractModelConverter<UserEntity, UserDto> {
 ### Constants
 
 ```java
-Constants.Headers.TX_ID_HEADER;       // "X-Transaction-Id"
-Constants.Headers.REQ_ID_HEADER;      // "X-Request-Id"
-// TRACE_ID_HEADER and SPAN_ID_HEADER were removed — use W3C traceparent header instead
+Constants.Headers.TX_ID_HEADER;       // "x-transaction-id"
+Constants.Headers.REQ_ID_HEADER;      // "x-request-id"
 ```
+
+For trace propagation, use the W3C `traceparent` header.

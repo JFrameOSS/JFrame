@@ -22,7 +22,7 @@ Non-W3C propagation formats (`b3`, `jaeger`, `ottrace`) need an explicit, unvers
 ```yaml
 jframe:
   otlp:
-    disabled: false                    # Enable tracing (default: true)
+    disabled: false                    # false enables tracing (default: true)
     url: http://localhost:4318         # OTLP collector endpoint
     exporter: otlp                     # otlp, jaeger, or zipkin
     sampling-rate: 1.0                 # 0.0 to 1.0
@@ -70,19 +70,19 @@ otel:
 
 ## Automatic tracing
 
-`TracingAspect` automatically creates spans for public methods in `@Service`, `@Controller`, `@RestController`, and `@Traced` classes.
+`TracingAspect` automatically creates spans for public methods in `@Service`, `@Controller`, `@RestController`, and `@Traced` classes. It is active when `jframe.otlp.disabled=false`.
 
 ```java
 @Service
 public class OrderService {
     public Order createOrder(CreateOrderRequest req) {
         // Span "OrderService.createOrder" created automatically
-        // Attributes: service.name, http.transaction_id, http.request_id
+        // Attributes: service.name, service.method, enduser.id, transaction.id, request.id
     }
 }
 ```
 
-**Excluded methods:** getters, setters, `is*()`, `toString()`, `hashCode()`, `equals()`, and paths matching `excluded-methods` config.
+**Excluded methods:** getters, setters, `is*()`, `toString()`, `hashCode()`, `equals()`, and method names listed in `excluded-methods`.
 
 ### Trace custom classes
 
@@ -155,6 +155,10 @@ Both create CLIENT spans with attributes: `peer.service`, request/response detai
 
 > **Warning:** `jframe.logging.response-length` defaults to `-1` (unlimited), so with `DEBUG` on the whole response body is kept in memory. Set a limit for large bodies.
 
+## User identity
+
+`UserIdentityFilter` adds the authenticated user and roles to the MDC (`user.name`, `user.roles`). It is on by default. For its order and toggle, see [Filters](../configuration.md#filters).
+
 ## Trace IDs with export off
 
 With `jframe.otlp.traces.enabled=false`, you still get trace IDs. This depends on the `OpenTelemetry` bean from the OpenTelemetry starter. If you define your own `OpenTelemetry` bean, add your own span processor to it.
@@ -174,8 +178,6 @@ When tracing is enabled, `TracingResponseEnricher` adds `traceId` and `spanId` a
   "spanId": "00f067aa0ba902b7"
 }
 ```
-
-Consumers of this API can also read the W3C `traceparent` header in response headers, which contains the same trace ID in standard format.
 
 Error spans also record the exception via OpenTelemetry's `recordException`, along with HTTP attributes (uri, method, status, content-type).
 
@@ -249,4 +251,10 @@ sslFactory.createRequestFactory(TlsOptions.sslBundle(sslBundles.getBundle("otlp"
 sslFactory.createRequestFactory(TlsOptions.trustAll(), 10, 30);
 ```
 
-Parameters: `TlsOptions options`, `connectTimeoutSeconds` (connect and connection-request timeout), `readTimeoutSeconds`. An overload takes both timeouts as `Duration`. Zero disables a timeout; negative values are rejected. These clients ignore JVM and environment proxy settings.
+Parameters: `TlsOptions options`, `connectTimeoutSeconds` (connect and connection-request timeout), `readTimeoutSeconds`. The same method takes both timeouts as `Duration`:
+
+```java
+sslFactory.createRequestFactory(TlsOptions.defaultTrustStore(), Duration.ofSeconds(10), Duration.ofSeconds(30));
+```
+
+Zero disables a timeout; negative values are rejected. These clients ignore JVM and environment proxy settings.
