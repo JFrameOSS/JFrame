@@ -20,6 +20,20 @@ public final class HttpUriMasker {
 
     private static final String PARAMETER_SEPARATOR = "&";
 
+    private static final String SCHEME_SEPARATOR = "://";
+
+    private static final String AUTHORITY_DELIMITERS = "/?#";
+
+    private static final char QUERY_START = '?';
+
+    private static final char FRAGMENT_START = '#';
+
+    private static final char NEXT_PARAMETER = '&';
+
+    private static final String TEXT_DELIMITERS = "<>\"";
+
+    private static final String TRAILING_PUNCTUATION = "'`)]}.,;:!\\";
+
     private static final Set<String> CREDENTIAL_PARAMETERS = Set.of(
         "access_token",
         "refresh_token",
@@ -68,6 +82,30 @@ public final class HttpUriMasker {
     }
 
     /**
+     * Returns the loggable form of free text, such as an exception message or stack trace.
+     *
+     * @param text           the text, may be {@code null}
+     * @param passwordMasker the masker holding the configured fields to mask
+     * @return the text with every {@code scheme://} URL in it masked, or {@code null} without text
+     */
+    public static String maskText(final String text, final PasswordMasker passwordMasker) {
+        if (text == null) {
+            return null;
+        }
+        final StringBuilder masked = new StringBuilder(text.length());
+        int position = 0;
+        int separator = text.indexOf(SCHEME_SEPARATOR);
+        while (separator >= 0) {
+            final int start = separator + SCHEME_SEPARATOR.length();
+            masked.append(text, position, start);
+            position = findUrlEnd(text, start);
+            appendMaskedUrl(masked, text.substring(start, position), passwordMasker);
+            separator = text.indexOf(SCHEME_SEPARATOR, position);
+        }
+        return masked.append(text, position, text.length()).toString();
+    }
+
+    /**
      * Returns the loggable form of a raw query.
      *
      * @param rawQuery       the query as sent, still percent-encoded, may be {@code null}
@@ -81,6 +119,53 @@ public final class HttpUriMasker {
         return Arrays.stream(rawQuery.split(PARAMETER_SEPARATOR, -1))
             .map(parameter -> maskParameter(parameter, passwordMasker))
             .collect(Collectors.joining(PARAMETER_SEPARATOR));
+    }
+
+    private static int findUrlEnd(final String text, final int start) {
+        int end = start;
+        while (end < text.length() && !Character.isWhitespace(text.charAt(end)) && TEXT_DELIMITERS.indexOf(text.charAt(end)) < 0) {
+            end++;
+        }
+        while (end > start && TRAILING_PUNCTUATION.indexOf(text.charAt(end - 1)) >= 0) {
+            end--;
+        }
+        return end;
+    }
+
+    /** Appends a URL, given without its scheme, in a single pass that also masks URLs nested in its path or query. */
+    private static void appendMaskedUrl(final StringBuilder masked, final String url, final PasswordMasker passwordMasker) {
+        boolean inQuery = false;
+        int position = skipUserInfo(url, 0, AUTHORITY_DELIMITERS);
+        while (position < url.length()) {
+            final char current = url.charAt(position);
+            position++;
+            masked.append(current);
+            if (current == QUERY_START || current == NEXT_PARAMETER && inQuery) {
+                inQuery = true;
+                final int nameEnd = indexOfAny(url, "=&?#", position);
+                if (url.startsWith("=", nameEnd) && isSensitive(decode(url.substring(position, nameEnd)), passwordMasker)) {
+                    masked.append(url, position, nameEnd + 1).append(MASKED_VALUE);
+                    position = indexOfAny(url, "&#", nameEnd);
+                }
+            } else if (current == FRAGMENT_START) {
+                inQuery = false;
+            } else if (url.startsWith(SCHEME_SEPARATOR, position - SCHEME_SEPARATOR.length())) {
+                position = skipUserInfo(url, position, inQuery ? AUTHORITY_DELIMITERS + NEXT_PARAMETER : AUTHORITY_DELIMITERS);
+            }
+        }
+    }
+
+    private static int skipUserInfo(final String url, final int start, final String authorityDelimiters) {
+        final int end = indexOfAny(url, authorityDelimiters, start);
+        return start + url.substring(start, end).lastIndexOf('@') + 1;
+    }
+
+    private static int indexOfAny(final String text, final String characters, final int start) {
+        int index = start;
+        while (index < text.length() && characters.indexOf(text.charAt(index)) < 0) {
+            index++;
+        }
+        return index;
     }
 
     private static String maskParameter(final String parameter, final PasswordMasker passwordMasker) {

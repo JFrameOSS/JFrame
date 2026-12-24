@@ -3,8 +3,11 @@ package io.github.jframe.tracing.interceptor;
 import io.github.jframe.autoconfigure.OpenTelemetryConfig;
 import io.github.jframe.logging.ecs.EcsField;
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import io.github.jframe.security.AuthenticationConstants;
 import io.github.jframe.tracing.MethodExclusionRules;
+import io.github.jframe.tracing.SpanExceptionRecorder;
 import io.github.jframe.tracing.SpanNamingUtil;
 import io.github.jframe.tracing.Traced;
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -70,6 +73,9 @@ public class TracingInterceptor {
 
     @Inject
     private OpenTelemetryConfig config;
+
+    @Inject
+    private PasswordMasker passwordMasker;
 
     private Tracer resolveTracer() {
         if (tracer == null) {
@@ -159,14 +165,14 @@ public class TracingInterceptor {
         final Exception exception) {
 
         final long durationMs = (System.nanoTime() - startTime) / 1_000_000;
-        span.recordException(exception);
+        SpanExceptionRecorder.recordException(span, exception, passwordMasker);
         span.setStatus(StatusCode.ERROR);
         log.error(
             "[OPENTELEMETRY] Failed {} in {}ms | error={} message={}",
             spanName,
             durationMs,
             exception.getClass().getSimpleName(),
-            exception.getMessage() != null ? exception.getMessage() : ""
+            exception.getMessage() != null ? HttpUriMasker.maskText(exception.getMessage(), passwordMasker) : ""
         );
     }
 
