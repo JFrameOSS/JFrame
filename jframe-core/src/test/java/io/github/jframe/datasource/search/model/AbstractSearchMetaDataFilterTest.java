@@ -355,19 +355,6 @@ class AbstractSearchMetaDataFilterTest extends UnitTest {
     }
 
     @Test
-    @DisplayName("Should filter on zero when integer is blank and blank values are not ignored")
-    void shouldFilterOnZeroWhenIntegerIsBlankAndNotIgnored() {
-        // Given: Metadata without ignore options
-        when(cb.equal(agePath, 0)).thenReturn(predicate);
-
-        // When: Searching on a blank integer
-        final Predicate[] filters = applyFilters(aMetaData(), anInput("age", " "));
-
-        // Then: The filter compares with zero
-        assertThat(filters, is(arrayContaining(predicate)));
-    }
-
-    @Test
     @DisplayName("Should fail when ignore option is set on an unregistered field")
     void shouldFailWhenIgnoreOptionIsSetOnUnregisteredField() {
         // Given: Metadata without the field
@@ -403,6 +390,8 @@ class AbstractSearchMetaDataFilterTest extends UnitTest {
             Arguments.of(anInput("price", "1e999999999"), "1e999999999"),
             Arguments.of(anInput("price", null), null),
             Arguments.of(anInput("price", " "), " "),
+            Arguments.of(anInput("age", null), null),
+            Arguments.of(anInput("age", " "), " "),
             Arguments.of(anInput("status", "BOGUS"), "BOGUS"),
             Arguments.of(aListInput("statuses", List.of("ACTIVE", "BOGUS")), "BOGUS"),
             Arguments.of(anInput("category", "bogus"), "bogus")
@@ -413,6 +402,8 @@ class AbstractSearchMetaDataFilterTest extends UnitTest {
         return Stream.of(
             anInput("id", null),
             anInput("price", ""),
+            anInput("age", null),
+            anInput("age", " "),
             anInput("category", " "),
             aListInput("statuses", null),
             aListInput("statuses", List.of()),
@@ -432,6 +423,7 @@ class AbstractSearchMetaDataFilterTest extends UnitTest {
         final SearchInput toNumber = anInput("score", null);
         toNumber.setToNumericValue(0);
         return Stream.of(
+            anInput("age", "0"),
             anInput("status", "ACTIVE"),
             aListInput("statuses", List.of("ACTIVE")),
             fromDate,

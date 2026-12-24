@@ -155,16 +155,18 @@ class AbstractSortSearchMetaDataStrictSearchTest extends UnitTest {
     }
 
     @Test
-    @DisplayName("Should not throw when a registered field has a blank value")
-    void shouldNotThrowWhenRegisteredFieldHasBlankValue() {
+    @DisplayName("Should reject blank value of a numeric field")
+    void shouldRejectBlankValueOfNumericField() {
         // Given: A numeric search without a value
         final SearchInput input = aTextSearch("age", "");
 
         // When: Converting to criteria
-        final List<SearchCriterium> criteria = metaData.toSearchCriteria(List.of(input));
+        final InvalidSearchException exception =
+            assertThrows(InvalidSearchException.class, () -> metaData.toSearchCriteria(List.of(input)));
 
-        // Then: No exception, criterium still created
-        assertThat(criteria, hasSize(1));
+        // Then: The field and its raw value are reported
+        assertThat(exception.getRejectedField(), is("age"));
+        assertThat(exception.getRejectedValue(), is(""));
     }
 
     @Test
