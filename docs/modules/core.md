@@ -301,6 +301,30 @@ try (var fields = EcsFields.tagCloseable(REQUEST_ID, reqId)
 
 `REQUEST_ID` (`request.id`), `TX_ID` (`transaction.id`), `TX_TYPE`, `TX_REQUEST_METHOD`, `TX_RESPONSE_SIZE`, `CALL_ID`, `TRACE_ID` (`trace.id`), `SPAN_ID` (`span.id`), `USER_NAME` (`user.name`), `HTTP_STATUS` (`http.response.status_code`), and 30+ more.
 
+## Outbound address guard
+
+`OutboundAddressGuard` (`io.github.jframe.security`) refuses hosts that resolve to internal or reserved addresses. Use it when users can supply URLs that your server fetches. It is opt-in and needs no Spring.
+
+```java
+OutboundAddressGuard guard = OutboundAddressGuard.create();   // optionally pass allowed CIDR ranges
+
+InetAddress[] addresses = InetAddress.getAllByName(host);     // resolve once
+guard.verify(host, addresses);                                // throws OutboundAddressRefusedException
+// connect to these addresses, not to the host name
+```
+
+A second lookup, such as connecting by host name, defeats the check. Verify every redirect target too.
+
+**Limits:** calls through a proxy, or through a NAT64 gateway using your organisation's own prefix, are not protected. Schemes and ports are not restricted.
+
+- **Refused by default:** internal, reserved and cloud metadata addresses, IPv4 and IPv6. This includes Azure's `168.63.129.16` and IPv6 outside `2000::/3`.
+- **Embedded IPv4** (mapped, compatible, `64:ff9b::/96`, 6to4, Teredo) is judged, and allowed, by its IPv4 address. Such a public address passes even outside `2000::/3`.
+- **Allowed ranges** are CIDR, without host bits set; an invalid range makes `create` throw `IllegalArgumentException`. Allow `127.0.0.1/32` and `::1/128` separately.
+- One refused address refuses the whole host. So does an empty address list.
+- `OutboundAddressRefusedException` extends `UnknownHostException`. Its message names the host, not the resolved address.
+
+With Spring, see [Guarding outbound addresses](spring-otlp.md#guarding-outbound-addresses).
+
 ## Utilities
 
 ### Amount normalization

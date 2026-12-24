@@ -202,6 +202,22 @@ public interface AuthenticationResolver {
 }
 ```
 
+### Outbound address guard
+
+`OutboundAddressGuard` (opt-in, no Spring needed) — for server-side fetches of user-supplied URLs.
+
+```java
+OutboundAddressGuard guard = OutboundAddressGuard.create("10.20.0.0/16"); // varargs CIDR, may be empty
+InetAddress[] addresses = InetAddress.getAllByName(host);                 // resolve once
+guard.verify(host, addresses);                                            // then connect to these addresses only
+```
+
+- **Not protected:** a second lookup, calls through a proxy or a NAT64 gateway with an organisation's own prefix. Schemes and ports unrestricted. Verify redirect targets too.
+- Refused by default: internal, reserved, cloud metadata (incl. `168.63.129.16`), IPv6 outside `2000::/3`.
+- Embedded IPv4 (mapped, compatible, `64:ff9b::/96`, 6to4, Teredo) is judged and allowed by its IPv4 address.
+- Invalid range (incl. host bits set) → `IllegalArgumentException` at creation. Allow `127.0.0.1/32` and `::1/128` separately.
+- Any refused address, or none, refuses the host: `OutboundAddressRefusedException extends UnknownHostException`; names the host, not the resolved address.
+
 ## SQL Logging Control
 
 ```java

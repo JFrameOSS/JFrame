@@ -89,3 +89,9 @@ public void slowMethod() { ... }
 ## Traced HTTP client
 
 `TracedRestClientFactory.builder(serviceName, Duration connectTimeout, Duration readTimeout[, TlsOptions])` — returns a `RestClient.Builder` with tracing, verified TLS, positive timeouts and `User-Agent: <name>/<version>`. Build one client per service and reuse it.
+
+
+**Outbound address guard** (opt-in, for user-supplied URLs): `builder(serviceName, connectTimeout, readTimeout, TlsOptions, OutboundAddressGuard)` or `HttpClientSSLFactory.createRequestFactory(TlsOptions, Duration, Duration, OutboundAddressGuard)`. Address rules: jframe-core.
+
+- **Not protected:** proxied calls, a NAT64 gateway with an organisation's own prefix, clients whose request factory or HTTP client is replaced. Schemes and ports unrestricted.
+- Redirect targets are checked. Refusal: `OutboundAddressRefusedException`, wrapped by `RestClient` in `ResourceAccessException`.

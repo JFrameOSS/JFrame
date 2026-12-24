@@ -177,6 +177,29 @@ RestClient orders = tracedRestClientFactory
 
 > **Note:** if OpenTelemetry's own Spring Web instrumentation also instruments your builder, calls may get two spans. Set `otel.instrumentation.spring-web.enabled=false` to avoid that.
 
+### Guarding outbound addresses
+
+When users can supply URLs that your server fetches, pass an [`OutboundAddressGuard`](core.md#outbound-address-guard). It is opt-in; clients without a guard are unchanged.
+
+```java
+OutboundAddressGuard guard = OutboundAddressGuard.create("10.20.0.0/16");
+
+RestClient partners = tracedRestClientFactory
+    .builder("partner", Duration.ofSeconds(2), Duration.ofSeconds(10), TlsOptions.defaultTrustStore(), guard)
+    .build();
+```
+
+**Not protected:**
+
+- Calls through a proxy.
+- Calls through a NAT64 gateway using your organisation's own prefix.
+- Clients whose request factory or HTTP client you replace after creation.
+- Schemes and ports: restrict these yourself.
+
+Internal, reserved and cloud metadata addresses are refused unless allowed; see the [address rules](core.md#outbound-address-guard). Redirect targets are checked too. A refusal is an `OutboundAddressRefusedException`, which `RestClient` wraps in `ResourceAccessException`; its message names the host, not the resolved address.
+
+`HttpClientSSLFactory.createRequestFactory(options, connectTimeout, readTimeout, guard)` gives the same protection with `Duration` timeouts.
+
 ## SSL/TLS client factory
 
 Create SSL-enabled RestTemplate request factories:

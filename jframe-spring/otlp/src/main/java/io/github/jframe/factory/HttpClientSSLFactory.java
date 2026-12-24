@@ -1,8 +1,11 @@
 package io.github.jframe.factory;
 
+import io.github.jframe.security.OutboundAddressGuard;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.security.KeyStore;
@@ -15,6 +18,8 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 
+import org.apache.hc.client5.http.DnsResolver;
+import org.apache.hc.client5.http.SystemDefaultDnsResolver;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
@@ -64,10 +69,39 @@ public class HttpClientSSLFactory {
         final Duration connectTimeout,
         final Duration readTimeout) {
 
+        return createRequestFactory(options, connectTimeout, readTimeout, SystemDefaultDnsResolver.INSTANCE);
+    }
+
+    /**
+     * Creates an HTTP request factory that only connects to addresses accepted by the guard. Proxied calls are not protected.
+     *
+     * @param options        TLS trust configuration
+     * @param connectTimeout connect and connection-request timeout
+     * @param readTimeout    read timeout
+     * @param guard          verifies the addresses of every new connection
+     * @return configured request factory
+     */
+    public HttpComponentsClientHttpRequestFactory createRequestFactory(
+        final TlsOptions options,
+        final Duration connectTimeout,
+        final Duration readTimeout,
+        final OutboundAddressGuard guard) {
+
+        Objects.requireNonNull(guard, "guard must not be null");
+        return createRequestFactory(options, connectTimeout, readTimeout, createGuardedResolver(guard));
+    }
+
+    private static HttpComponentsClientHttpRequestFactory createRequestFactory(
+        final TlsOptions options,
+        final Duration connectTimeout,
+        final Duration readTimeout,
+        final DnsResolver dnsResolver) {
+
         Objects.requireNonNull(options, "options");
         final Duration effectiveConnectTimeout = atLeastOneMillisecond(connectTimeout);
         final PoolingHttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
             .setTlsSocketStrategy(createTlsStrategy(options))
+            .setDnsResolver(dnsResolver)
             .setDefaultConnectionConfig(ConnectionConfig.custom().setConnectTimeout(Timeout.of(effectiveConnectTimeout)).build())
             .build();
 
@@ -76,6 +110,19 @@ public class HttpClientSSLFactory {
         requestFactory.setConnectionRequestTimeout(effectiveConnectTimeout);
         requestFactory.setReadTimeout(atLeastOneMillisecond(readTimeout));
         return requestFactory;
+    }
+
+    /** Returns exactly the addresses it verified, so no second lookup can change them. */
+    private static DnsResolver createGuardedResolver(final OutboundAddressGuard guard) {
+        return new SystemDefaultDnsResolver() {
+
+            @Override
+            public InetAddress[] resolve(final String host) throws UnknownHostException {
+                final InetAddress[] addresses = super.resolve(host);
+                guard.verify(host, addresses);
+                return addresses;
+            }
+        };
     }
 
     private static Duration atLeastOneMillisecond(final Duration timeout) {
