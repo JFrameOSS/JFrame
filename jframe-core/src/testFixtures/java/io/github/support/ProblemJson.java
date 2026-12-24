@@ -48,6 +48,16 @@ public final class ProblemJson {
     private ProblemJson() {
     }
 
+    /** {@code errorCode} and {@code detail} that both frameworks return for a 4xx status. */
+    public record ClientError(int status, String errorCode, String detail) {
+    }
+
+    /** Loads the shared 4xx list ({@code problems/expected/client-errors.json}). */
+    public static List<ClientError> clientErrors() {
+        return MAPPER.readValue(read("problems/expected/client-errors.json"), new TypeReference<>() {
+        });
+    }
+
     /** Serialises the given object and reads it back as a map. */
     public static Map<String, Object> toMap(final Object body) {
         return parse(MAPPER.writeValueAsString(body));
