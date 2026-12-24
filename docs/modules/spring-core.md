@@ -244,6 +244,12 @@ public RestTemplate restTemplate(LoggingClientHttpRequestInterceptor interceptor
 }
 ```
 
+## Resource loading
+
+`ResourceLoaderUtil` reads classpath resources through `getResource`, `getResourceAsString` and `getResourceFile`.
+
+**Warning:** it also accepts `file:` and other URLs, so never pass user input.
+
 ## Mappers
 
 `SharedMapperConfig` declares `uses = { UuidMapper.class, AmountMapper.class }`. Any mapper annotated `@Mapper(config = SharedMapperConfig.class)` inherits these implicit conversions.

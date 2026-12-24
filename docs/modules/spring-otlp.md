@@ -140,6 +140,18 @@ public WebClient webClient(ReactiveHttpFilter reactiveHttpFilter) {
 
 Both create CLIENT spans with attributes: `peer.service`, request/response details, error status. Transaction and request IDs are propagated via headers.
 
+- Called services appear under the client span, in the same trace.
+- `WebClient` replaces an existing `traceparent` header.
+- A failed `WebClient` call ends its span with an error. A cancelled call ends it without error status.
+- The `WebClient` span ends when the response headers arrive, so a later body failure isn't marked on it.
+- Code running after a `WebClient` response finds the call's transaction and request IDs in the MDC only if the thread already had them. The response log has them.
+- With `DEBUG` off for `io.github.jframe.logging.HttpLogger`, `WebClient` response bodies are streamed, not buffered.
+- Body read errors reach the caller unchanged, and response cookies are kept when logging is on.
+
+## Trace IDs with export off
+
+With `jframe.otlp.traces.enabled=false`, you still get trace IDs. This depends on the `OpenTelemetry` bean from the OpenTelemetry starter. If you define your own `OpenTelemetry` bean, add your own span processor to it.
+
 ## Trace ID in error responses
 
 When tracing is enabled, `TracingResponseEnricher` adds `traceId` and `spanId` as extension members to error response Problem Details:
@@ -175,6 +187,7 @@ RestClient orders = tracedRestClientFactory
 - Timeouts must be positive, otherwise `IllegalArgumentException`.
 - Starts from a copy of your `RestClient.Builder` bean if there is one. Its request factory and `User-Agent` are replaced.
 - Each builder has its own connection pool: build one client per service and reuse it.
+- Ignores JVM and environment proxy settings.
 - Define your own `TracedRestClientFactory` bean to replace it.
 
 > **Note:** if OpenTelemetry's own Spring Web instrumentation also instruments your builder, calls may get two spans. Set `otel.instrumentation.spring-web.enabled=false` to avoid that.
@@ -224,4 +237,4 @@ sslFactory.createRequestFactory(TlsOptions.sslBundle(sslBundles.getBundle("otlp"
 sslFactory.createRequestFactory(TlsOptions.trustAll(), 10, 30);
 ```
 
-Parameters: `TlsOptions options`, `connectTimeoutSeconds` (connect and connection-request timeout), `readTimeoutSeconds`. An overload takes both timeouts as `Duration`.
+Parameters: `TlsOptions options`, `connectTimeoutSeconds` (connect and connection-request timeout), `readTimeoutSeconds`. An overload takes both timeouts as `Duration`. These clients ignore JVM and environment proxy settings.

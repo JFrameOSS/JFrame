@@ -11,13 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`ValidationResult.throwIfInvalid()`** — throws `ValidationException` when the result has errors
 - **`UUID` and `DECIMAL` search types** — `UuidField` and `DecimalField` match a single value; prefix with `!` to invert
-- **Custom search filters** — `addField(field, column, SearchFilter, sortable)` registers your own predicate (search type `CUSTOM`)
+- **Custom search filters** — `addField(field, column, SearchFilter, sortable)` registers your own predicate (search type `CUSTOM`, which throws `IllegalArgumentException` without a filter)
 - **`ignoreMalformed(fields)` and `ignoreBlank(fields)`** — opt in per search field to skip the filter; skipping widens results, and rejecting malformed values stays the default
 - **`TracedRestClientFactory`** (Spring OTLP) — `RestClient.Builder` with tracing, verified TLS, positive timeouts and an application `User-Agent`; define your own bean to replace it
 - **`HttpClientSSLFactory.createRequestFactory(TlsOptions, Duration, Duration)`** — `Duration` timeouts
 - **`OutboundAddressGuard`** — opt-in refusal of hosts that resolve to internal or reserved addresses, with allowed CIDR ranges; throws `OutboundAddressRefusedException`
 - **Guarded HTTP clients** — `TracedRestClientFactory.builder(...)` and `HttpClientSSLFactory.createRequestFactory(...)` overloads that take an `OutboundAddressGuard`
-- **`EncryptionKeyRing`** — AES-GCM text encryption with an authenticated key id, key rotation and an optional legacy key; failures throw `DecryptionException`
+- **`EncryptionKeyRing`** — AES-GCM text encryption with an authenticated key id, key rotation and an optional legacy key; decryption failures throw `DecryptionException`, invalid Unicode input to `encrypt` throws `IllegalArgumentException`
 
 ### Changed
 
@@ -40,12 +40,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **`ResourceLoaderUtil`** resolves paths that merely contain the word `resources`; paths with nothing after the `resources` folder now throw `ResourceNotFoundException`
+- **Outbound trace context** — called services now appear under the client span, in the same trace
+- **`WebClient` `traceparent`** — an existing header is replaced instead of duplicated
+- **`WebClient` spans** — failed calls end with an error, cancelled calls end without error status; the span ends when response headers arrive, so later body failures are not marked
+- **`WebClient` MDC** — the call's transaction and request ids are no longer left on the thread after the response; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md#mdc-after-a-response)
+- **`WebClient` response bodies** — streamed when `HttpLogger` DEBUG is off; body read errors reach the caller unchanged; response cookies are kept when logging is on
 
 ### Security
 
 - **Apache Tomcat 11.0.30** (was 11.0.27) — fixes [CVE-2026-118028](https://tomcat.apache.org/security-11.html) (`RewriteValve` rules do not stop processing) and other Tomcat advisories
 - **springdoc 3.3.1** — fixes [GHSA-x95v-pjqx-w86x](https://github.com/springdoc/springdoc-openapi/security/advisories/GHSA-x95v-pjqx-w86x): a request's `Host` header could leak into the OpenAPI description served to other clients
-- **OpenTelemetry API 1.68.0** (Spring modules, was 1.62.0) — fixes [CVE-2026-118259](https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m), excessive CPU use when parsing `tracestate`. Quarkus OTLP modules still resolve 1.62.0
+- **OpenTelemetry API 1.68.0** (Spring modules, was 1.62.0) — fixes [CVE-2026-118259](https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m), excessive CPU use when parsing `tracestate`. Quarkus OTLP modules still resolve 1.62.0; see [known issues](../../docs/modules/quarkus-otlp.md#known-issues)
 
 ## [1.9.0] — 2026-11-19
 
@@ -180,7 +185,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **AssertJ dependency** — replaced by Hamcrest
 
 ### Migration
-See the [Spring Migration Guide](../../docs/migration/spring-migration-1.0.0.md) for upgrade instructions.
+See the [Spring Migration Guide](../../docs/migration/1.0.0-spring-modules.md) for upgrade instructions.
 
 ---
 

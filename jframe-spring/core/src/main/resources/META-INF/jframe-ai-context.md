@@ -106,7 +106,7 @@ public class UserCache extends RequestScopedCache<Long, User> {
 
 ## Utilities
 
-- `ResourceLoaderUtil` — `getResourceFile(path)`, `getResourceAsString(path)`, `getResource(path)`
+- `ResourceLoaderUtil` — `getResourceFile(path)`, `getResourceAsString(path)`, `getResource(path)`; also accepts `file:` and other URLs, so never pass user input
 - `AmountUtils` — null-safe `BigDecimal` normalization guaranteeing minimum scale of two
 - `UuidMapper` — MapStruct mapper for UUID to String conversion
 - `AmountMapper` — MapStruct mapper for BigDecimal normalization

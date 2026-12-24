@@ -68,6 +68,8 @@ public WebClient webClient(ReactiveHttpFilter reactiveHttpFilter) {
 
 `SpanManager` — creates/enriches outbound spans with attributes: `peer.service`, HTTP method/URI, response status.
 
+`WebClient`: the span ends when response headers arrive (later body failures not marked). Call's transaction/request ids are not left in the MDC after the response.
+
 ## Error Response Enrichment
 
 `TracingResponseEnricher` — adds trace/span IDs to error responses, records exceptions on current span with HTTP attributes.
@@ -86,11 +88,11 @@ public void slowMethod() { ... }
 
 ## SSL Factory
 
-`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`; timeouts in whole seconds or as `Duration`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only).
+`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`; timeouts in whole seconds or as `Duration`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only). Ignores JVM and environment proxy settings.
 
 ## Traced HTTP client
 
-`TracedRestClientFactory.builder(serviceName, Duration connectTimeout, Duration readTimeout[, TlsOptions])` — returns a `RestClient.Builder` with tracing, verified TLS, positive timeouts and `User-Agent: <name>/<version>`. Build one client per service and reuse it.
+`TracedRestClientFactory.builder(serviceName, Duration connectTimeout, Duration readTimeout[, TlsOptions])` — returns a `RestClient.Builder` with tracing, verified TLS, positive timeouts and `User-Agent: <name>/<version>`. Build one client per service and reuse it. Ignores JVM and environment proxy settings.
 
 
 **Outbound address guard** (opt-in, for user-supplied URLs): `builder(serviceName, connectTimeout, readTimeout, TlsOptions, OutboundAddressGuard)` or `HttpClientSSLFactory.createRequestFactory(TlsOptions, Duration, Duration, OutboundAddressGuard)`. Address rules: jframe-core.

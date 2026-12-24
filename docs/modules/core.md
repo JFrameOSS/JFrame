@@ -338,7 +338,7 @@ String stored = keyRing.encrypt("secret"); // k2:<Base64>
 String text = keyRing.decrypt(stored);
 ```
 
-**Limits:** a value is not tied to its row or column, so anyone with database write access can copy it elsewhere and it still decrypts. Text length is visible. Rotate well before 2^32 encryptions with one key. `null` is not accepted.
+**Limits:** a value is not tied to its row or column, so anyone with database write access can copy it elsewhere and it still decrypts. Text length is visible. Rotate well before 2^32 encryptions with one key. `null` is not accepted. `encrypt` throws `IllegalArgumentException` for text with an unpaired surrogate (invalid Unicode).
 
 - **Stored format:** `<keyId>:<Base64 of 12-byte nonce + ciphertext + 16-byte tag>`, AES-GCM with the key id authenticated.
 - **Column size:** `keyId length + 1 + 4 × ⌈(n + 28) / 3⌉` characters, where `n` is the text length in UTF-8 bytes. A 2-character key id and 100 ASCII characters need 175.

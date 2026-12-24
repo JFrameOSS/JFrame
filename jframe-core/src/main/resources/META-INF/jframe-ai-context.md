@@ -123,8 +123,9 @@ addField("name", "lastName", input -> {
 }, true);
 ```
 
-- `SearchFilter.parse` never returns `null`; `SearchPredicate.toPredicate` may return `null` for no filter. Captured values must be serialisable.
-- A field registered without a filter or search type is silently ignored.
+- `SearchFilter.parse` never returns `null`. When `SearchPredicate.toPredicate` returns `null`, the filter is skipped, which widens the results. Captured values must be serialisable.
+- `SearchType.CUSTOM` without a `SearchFilter` → `IllegalArgumentException` at registration.
+- A field registered without a filter or search type, `addField(field, column, sortable)`, is silently ignored.
 - Malformed values are rejected by default. `ignoreMalformed(fields...)` / `ignoreBlank(fields...)` skip the filter instead; call after `addField`, else `IllegalArgumentException`. One bad list entry skips the whole filter.
 - **Warning:** skipping a filter widens the results. Never use these on fields that restrict access.
 
@@ -231,6 +232,7 @@ String text = keyRing.decrypt(stored);
 ```
 
 - **Limits:** value not tied to row or column (database write access can copy it elsewhere); text length visible; rotate well before 2^32 encryptions per key; `null` not accepted.
+- `encrypt` throws `IllegalArgumentException` for text with an unpaired surrogate (invalid Unicode).
 - Format: `<keyId>:<Base64 of 12-byte nonce + ciphertext + 16-byte tag>`, AES-GCM, key id authenticated. Column: `keyId length + 1 + 4 × ⌈(UTF-8 bytes + 28) / 3⌉`.
 - Keys: 16, 24 or 32 random bytes, not passwords. Key ids: 1–32 letters, digits, `_` or `-`. Legacy values: Base64 of nonce, ciphertext, tag; no authenticated data.
 - Rotate: (several instances: first deploy new key as older everywhere) → make it current, previous as older → re-encrypt → remove older key. Remove legacy key once all is re-encrypted.

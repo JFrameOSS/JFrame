@@ -1,6 +1,6 @@
 # jframe — AI Reference (llms-full.txt)
 
-> Java 21 enterprise framework library. Group: `io.github.jframeoss`. Version: 1.0.0.
+> Java 21 enterprise framework library. Group: `io.github.jframeoss`.
 > Supports **Spring Boot 4.2** and **Quarkus 3.40** via a shared core + adapter architecture.
 
 ## Module Map
@@ -157,8 +157,9 @@ addField("name", "lastName", input -> {
 }, true);
 ```
 
-- `SearchFilter.parse` never returns `null`; `SearchPredicate.toPredicate` may return `null` for no filter. Captured values must be serialisable.
-- A field registered without a filter or search type is silently ignored.
+- `SearchFilter.parse` never returns `null`. When `SearchPredicate.toPredicate` returns `null`, the filter is skipped, which widens the results. Captured values must be serialisable.
+- `SearchType.CUSTOM` without a `SearchFilter` → `IllegalArgumentException` at registration.
+- A field registered without a filter or search type, `addField(field, column, sortable)`, is silently ignored.
 - Malformed values are rejected by default. `ignoreMalformed(fields...)` / `ignoreBlank(fields...)` skip the filter instead; call after `addField`, else `IllegalArgumentException`. One bad list entry skips the whole filter.
 - **Warning:** skipping a filter widens the results. Never use these on fields that restrict access.
 
@@ -265,6 +266,7 @@ String text = keyRing.decrypt(stored);
 ```
 
 - **Limits:** value not tied to row or column (database write access can copy it elsewhere); text length visible; rotate well before 2^32 encryptions per key; `null` not accepted.
+- `encrypt` throws `IllegalArgumentException` for text with an unpaired surrogate (invalid Unicode).
 - Format: `<keyId>:<Base64 of 12-byte nonce + ciphertext + 16-byte tag>`, AES-GCM, key id authenticated. Column: `keyId length + 1 + 4 × ⌈(UTF-8 bytes + 28) / 3⌉`.
 - Keys: 16, 24 or 32 random bytes, not passwords. Key ids: 1–32 letters, digits, `_` or `-`. Legacy values: Base64 of nonce, ciphertext, tag; no authenticated data.
 - Rotate: (several instances: first deploy new key as older everywhere) → make it current, previous as older → re-encrypt → remove older key. Remove legacy key once all is re-encrypted.
@@ -398,7 +400,7 @@ public class UserCache extends RequestScopedCache<Long, User> {
 
 ## Utilities
 
-- `ResourceLoaderUtil` — `getResourceFile(path)`, `getResourceAsString(path)`, `getResource(path)`
+- `ResourceLoaderUtil` — `getResourceFile(path)`, `getResourceAsString(path)`, `getResource(path)`; also accepts `file:` and other URLs, so never pass user input
 - `DateTimeMapper` — MapStruct mapper for ZonedDateTime/OffsetDateTime/LocalDateTime (UTC)
 - `FilterVoter` — combines `MediaTypeVoter` + `RequestVoter` for filter decisions
 - `CorePackageLogger` — logs app metadata + registered filters at startup
@@ -577,6 +579,8 @@ public WebClient webClient(ReactiveHttpFilter reactiveHttpFilter) {
 
 `SpanManager` — creates/enriches outbound spans with attributes: `peer.service`, HTTP method/URI, response status.
 
+`WebClient`: the span ends when response headers arrive (later body failures not marked). Call's transaction/request ids are not left in the MDC after the response.
+
 ## Error Response Enrichment
 
 `TracingResponseEnricher` (Spring) / `TracingEnricher` (Quarkus) — adds `traceId` and `spanId` extension members to Problem Details error responses, records exceptions on current span with HTTP attributes.
@@ -595,11 +599,11 @@ public void slowMethod() { ... }
 
 ## SSL Factory
 
-`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`; timeouts in whole seconds or as `Duration`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only).
+`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`; timeouts in whole seconds or as `Duration`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only). Ignores JVM and environment proxy settings.
 
 ## Traced HTTP client
 
-`TracedRestClientFactory.builder(serviceName, Duration connectTimeout, Duration readTimeout[, TlsOptions])` — returns a `RestClient.Builder` with tracing, verified TLS, positive timeouts and `User-Agent: <name>/<version>`. Build one client per service and reuse it.
+`TracedRestClientFactory.builder(serviceName, Duration connectTimeout, Duration readTimeout[, TlsOptions])` — returns a `RestClient.Builder` with tracing, verified TLS, positive timeouts and `User-Agent: <name>/<version>`. Build one client per service and reuse it. Ignores JVM and environment proxy settings.
 
 **Outbound address guard** (opt-in, for user-supplied URLs): `builder(serviceName, connectTimeout, readTimeout, TlsOptions, OutboundAddressGuard)` or `HttpClientSSLFactory.createRequestFactory(TlsOptions, Duration, Duration, OutboundAddressGuard)`. Address rules: jframe-core.
 

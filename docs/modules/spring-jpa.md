@@ -415,9 +415,11 @@ addField("name", "lastName", input -> {
 ```
 
 - Throw `InvalidFieldValueException` for malformed values.
-- `parse` never returns `null`; `toPredicate` may return `null` for no filter.
+- `parse` never returns `null`.
+- When `toPredicate` returns `null`, the filter is skipped, which widens the results.
 - Values captured by the predicate must be serialisable.
-- A field registered without a filter or search type is still silently ignored.
+- Registering `SearchType.CUSTOM` without a `SearchFilter` throws `IllegalArgumentException`.
+- A field registered without a filter or search type, `addField(field, column, sortable)`, is still silently ignored.
 
 ### Skipping filters
 

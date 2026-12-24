@@ -129,6 +129,15 @@ The `jframe-quarkus-otlp-deployment` module includes a Quarkus build-time proces
 
 **Excluded from auto-tracing:** Framework packages (`io.quarkus.*`, `io.smallrye.*`, `jakarta.*`, `io.github.jframe.*`, etc.), static methods, constructors, and methods already annotated.
 
+## Known issues
+
+Quarkus 3.40.2.1 supplies `opentelemetry-api` 1.62.0, affected by [CVE-2026-118259](https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m) (medium, availability only). Crafted `tracestate` headers cost CPU. Version 1.67.0 fixes it. Quarkus 4.0.2 ships 1.67.0, but JFrame doesn't support Quarkus 4 yet.
+
+Workaround, which lowers the cost per request but doesn't remove the risk:
+
+- Remove or limit `tracestate` at the ingress, or
+- Lower `quarkus.http.limits.max-header-size` (default `20K` for all headers together).
+
 ## Authentication utility
 
 `QuarkusAuthenticationUtil` resolves the authenticated subject from Quarkus `SecurityIdentity`:
