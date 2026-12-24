@@ -8,10 +8,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.ResourceLoader;
 import org.springframework.util.FileCopyUtils;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -24,8 +25,12 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 @SuppressWarnings("MultipleStringLiterals")
 public class ResourceLoaderUtil {
 
+    /** Everything up to and including the first whole {@code resources} folder. */
+    private static final Pattern RESOURCES_FOLDER = Pattern.compile("^(?:.*?[/\\\\:])?resources(?:[/\\\\]+|$)");
+
     /**
      * Get the file from the resource folder via a classloader.
+     * Jar entries are not supported, because no file exists on disk.
      *
      * @param path the resource path.
      * @return the resource file.
@@ -62,24 +67,22 @@ public class ResourceLoaderUtil {
 
     /**
      * Returns the resource on the classpath.
+     * Tries the path as given first, then the part after its first {@code resources} folder.
      *
      * @param path the resource path.
      * @return The resource on the classpath.
      */
     public static Resource getResource(final String path) {
-        final String classPath = getClassPath(path);
-        final ResourceLoader resourceLoader = new DefaultResourceLoader();
-        final Resource resource = resourceLoader.getResource(classPath);
-
-        if (!resource.exists()) {
+        final String remainder = RESOURCES_FOLDER.matcher(path).replaceFirst("");
+        if (remainder.isEmpty() && !path.isEmpty()) {
             throw new ResourceNotFoundException();
         }
-        return resource;
+        return findResource(path)
+            .or(() -> findResource(remainder))
+            .orElseThrow(ResourceNotFoundException::new);
     }
 
-    private static String getClassPath(final String path) {
-        return path.contains("resources")
-            ? path.split("resources")[1]
-            : path;
+    private static Optional<Resource> findResource(final String path) {
+        return Optional.of(new DefaultResourceLoader().getResource(path)).filter(Resource::exists);
     }
 }
