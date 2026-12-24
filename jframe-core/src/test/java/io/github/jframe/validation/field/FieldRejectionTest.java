@@ -3,9 +3,14 @@ package io.github.jframe.validation.field;
 import io.github.jframe.validation.ValidationResult;
 import io.github.support.UnitTest;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -82,6 +87,54 @@ public class FieldRejectionTest extends UnitTest {
 
         // When: Rejecting when null
         validationResult.rejectField("email", value).whenNull();
+
+        // Then: No error is added
+        assertThat(validationResult.hasErrors(), is(false));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(
+        strings = {
+            " ",
+            "\t\n"
+        }
+    )
+    @DisplayName("Should reject null and blank text with whenNullOrBlank")
+    public void shouldRejectNullAndBlankText(final String value) {
+        // Given: A null or blank value and a clause that would also match
+        final String customCode = "CUSTOM_REQUIRED";
+
+        // When: Rejecting when null or blank
+        validationResult.rejectField("username", value).whenNullOrBlank(customCode).orWhen(v -> true);
+
+        // Then: Only the supplied code is added
+        assertThat(validationResult.getErrors(), hasSize(1));
+        assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(customCode)));
+    }
+
+    @Test
+    @DisplayName("Should reject blank CharSequence that is not a String with whenNullOrBlank")
+    public void shouldRejectBlankCharSequence() {
+        // Given: A blank value of another text type
+        final StringBuilder value = new StringBuilder(" ");
+
+        // When: Rejecting when null or blank
+        validationResult.rejectField("username", value).whenNullOrBlank("CUSTOM_REQUIRED");
+
+        // Then: Error is added
+        assertThat(validationResult.getErrors(), hasSize(1));
+    }
+
+    @Test
+    @DisplayName("Should not reject text or other types with whenNullOrBlank")
+    public void shouldNotRejectTextOrOtherTypes() {
+        // Given: Non-blank text and values that are not text
+
+        // When: Rejecting when null or blank
+        validationResult.rejectField("username", " a ").whenNullOrBlank("CUSTOM_REQUIRED");
+        validationResult.rejectField("age", 0).whenNullOrBlank("CUSTOM_REQUIRED");
+        validationResult.rejectField("roles", List.of()).whenNullOrBlank("CUSTOM_REQUIRED");
 
         // Then: No error is added
         assertThat(validationResult.hasErrors(), is(false));

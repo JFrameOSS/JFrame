@@ -6,6 +6,8 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+import org.apache.commons.lang3.StringUtils;
+
 /**
  * Reject a field based on a few conditions.
  *
@@ -132,6 +134,17 @@ public class FieldRejection<T> {
      */
     public FieldRejection<T> whenNull(final String code) {
         return when(Objects::isNull, code);
+    }
+
+    /**
+     * Rejects the field with <code>code</code> when the value is <code>null</code> or blank text. Other types are only checked for
+     * <code>null</code>.
+     *
+     * @param code The error code to set.
+     * @return The current field rejection.
+     */
+    public FieldRejection<T> whenNullOrBlank(final String code) {
+        return when(value -> value == null || value instanceof final CharSequence text && StringUtils.isBlank(text), code);
     }
 
     /**
