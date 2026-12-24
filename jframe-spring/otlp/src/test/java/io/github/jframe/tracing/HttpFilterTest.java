@@ -8,6 +8,7 @@ import io.github.jframe.logging.HttpLogger;
 import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.support.UnitTest;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.StatusCode;
@@ -170,7 +171,7 @@ class HttpFilterTest extends UnitTest {
         }
 
         // Then: Exception is recorded on span via OTLP API
-        verify(span).recordException(any(IOException.class));
+        verify(span).recordException(any(IOException.class), any(Attributes.class));
         verify(span).setStatus(StatusCode.ERROR);
 
         // And: Span is still finished despite exception
@@ -250,7 +251,7 @@ class HttpFilterTest extends UnitTest {
 
         // When: Using the request interceptor
         final ClientHttpRequestInterceptor interceptor = httpFilter.getRequestInterceptor(SERVICE_NAME_VALUE);
-        interceptor.intercept(request, body, execution);
+        interceptor.intercept(request, body, execution).getBody().readAllBytes();
 
         // Then: Password masker is called to mask sensitive data
         verify(passwordMasker).maskPasswordsIn(responseBody);
@@ -275,6 +276,29 @@ class HttpFilterTest extends UnitTest {
         assertThat(logged, containsString("Authorization: ***"));
         assertThat(logged, not(containsString("secret-token")));
         assertThat(logged, not(containsString("secret-session")));
+    }
+
+    @Test
+    @DisplayName("Should return the response before its body is read when DEBUG is enabled")
+    void shouldReturnResponseBeforeBodyIsRead() throws IOException {
+        // Given: DEBUG logging and a response with a body
+        final ClientHttpRequest request = aMockedClientHttpRequest();
+        when(execution.execute(any(), any())).thenReturn(clientHttpResponse);
+        setupSuccessfulResponse();
+        final ListAppender<ILoggingEvent> appender = captureHttpLogger(Level.DEBUG);
+
+        // When: Intercepting the request
+        final ClientHttpResponse response = httpFilter.getRequestInterceptor(SERVICE_NAME_VALUE)
+            .intercept(request, aRequestBody(), execution);
+
+        // Then: Only the request is logged and the body is unread
+        verify(clientHttpResponse, never()).getBody();
+        assertThat(appender.list, hasSize(1));
+
+        // And: The response is logged once the caller has read it
+        assertThat(new String(response.getBody().readAllBytes()), is("response"));
+        assertThat(appender.list, hasSize(2));
+        assertThat(appender.list.getLast().getFormattedMessage(), containsString("\tresponse"));
     }
 
     @Test

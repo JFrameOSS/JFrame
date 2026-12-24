@@ -40,6 +40,7 @@ import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.endsWith;
@@ -63,6 +64,8 @@ class ReactiveHttpLoggerTest extends UnitTest {
 
     private final Logger httpLogger = (Logger) LoggerFactory.getLogger(HttpLogger.class);
     private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    private final Logger failureLogger = (Logger) LoggerFactory.getLogger(ReactiveHttpLogger.class);
+    private final ListAppender<ILoggingEvent> failureAppender = new ListAppender<>();
     private final List<CountingDataBuffer> buffers = new ArrayList<>();
 
     @Mock
@@ -77,12 +80,15 @@ class ReactiveHttpLoggerTest extends UnitTest {
         httpLogger.setLevel(Level.DEBUG);
         appender.start();
         httpLogger.addAppender(appender);
+        failureAppender.start();
+        failureLogger.addAppender(failureAppender);
     }
 
     @Override
     @AfterEach
     public void tearDown() {
         httpLogger.detachAppender(appender);
+        failureLogger.detachAppender(failureAppender);
         httpLogger.setLevel(previousLevel);
         super.tearDown();
     }
@@ -379,9 +385,50 @@ class ReactiveHttpLoggerTest extends UnitTest {
         assertThat(theLoggedResponse(), endsWith("\tfirst-second"));
     }
 
+    @Test
+    @DisplayName("Should mask URL secrets in the message of a failed body read")
+    void shouldMaskUrlSecretsWhenReadingFails() {
+        // Given: A body that fails with a secret in the message
+        final IOException failure = new IOException("GET http://h?token=abc123 failed");
+        final ClientResponse logged = logResponseWith(Flux.error(failure), RESPONSE_LENGTH);
+
+        // When: Reading the body
+        final Throwable received = logged.bodyToMono(String.class).map(Throwable::new).onErrorResume(Mono::just).block(TIMEOUT);
+
+        // Then: The caller gets the original error and the log a masked message
+        assertThat(received, is(sameInstance(failure)));
+        assertThat(theLoggedFailures(), contains("Failed to read response body for logging: GET http://h?token=*** failed"));
+    }
+
+    @Test
+    @DisplayName("Should mask URL secrets in the message of a logging failure")
+    void shouldMaskUrlSecretsWhenLoggingFails() {
+        // Given: A masker that fails for the body and the headers with a secret in the message
+        final IllegalStateException failure = new IllegalStateException("GET http://h?token=abc123 failed");
+        when(passwordMasker.maskPasswordsIn(anyString())).thenThrow(failure);
+        when(passwordMasker.masksField(anyString())).thenThrow(failure);
+        final ClientResponse response = ClientResponse.create(HttpStatus.OK).header("X-Custom", "value").body(aBodyOf("payload")).build();
+
+        // When: Reading the body
+        ReactiveHttpLogger.logReactiveResponse(response, RESPONSE_LENGTH, passwordMasker).block(TIMEOUT).releaseBody().block(TIMEOUT);
+
+        // Then: Both failures are logged masked
+        assertThat(
+            theLoggedFailures(),
+            contains(
+                "Failed to log response body: GET http://h?token=*** failed",
+                "Failed to log response: GET http://h?token=*** failed"
+            )
+        );
+    }
+
     private ClientResponse logResponseWith(final Flux<DataBuffer> body, final int responseLength) {
         final ClientResponse response = ClientResponse.create(HttpStatus.OK).body(body).build();
         return ReactiveHttpLogger.logReactiveResponse(response, responseLength, aRealMasker()).block(TIMEOUT);
+    }
+
+    private List<String> theLoggedFailures() {
+        return failureAppender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
     }
 
     private String theLoggedResponse() {

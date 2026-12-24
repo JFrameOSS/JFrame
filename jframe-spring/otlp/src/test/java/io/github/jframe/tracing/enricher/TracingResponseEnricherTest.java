@@ -3,10 +3,13 @@ package io.github.jframe.tracing.enricher;
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.support.RecordedSpans;
 import io.github.support.UnitTest;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.context.Scope;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,14 +27,20 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.context.request.ServletWebRequest;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.*;
+import static io.github.support.RecordedSpans.MESSAGE;
+import static io.github.support.RecordedSpans.STACK_TRACE;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -147,7 +156,7 @@ class TracingResponseEnricherTest extends UnitTest {
         }
 
         // Then: Exception is recorded on span via OTLP API (not manual attributes)
-        verify(span).recordException(throwable);
+        verify(span).recordException(eq(throwable), any(Attributes.class));
         verify(span).setStatus(StatusCode.ERROR);
     }
 
@@ -179,6 +188,26 @@ class TracingResponseEnricherTest extends UnitTest {
     }
 
     @Test
+    @DisplayName("Should keep URL secrets in the exception off the span")
+    @SuppressWarnings("try")
+    void shouldMaskUrlSecretsInRecordedException() {
+        // Given: A real span and an exception with a secret in its message
+        final RecordedSpans spans = new RecordedSpans();
+        final Span realSpan = spans.tracer().spanBuilder("request").startSpan();
+        final Throwable throwable = new IllegalStateException("GET http://h?token=abc123 failed");
+
+        // When: Enriching the error response
+        try (Scope scope = realSpan.makeCurrent()) {
+            enricher.doEnrich(new ErrorResponseResource(), throwable, servletWebRequest, HTTP_STATUS);
+        }
+        realSpan.end();
+
+        // Then: The exported exception is masked
+        assertThat(spans.theExceptionEvent().get(MESSAGE), is("GET http://h?token=*** failed"));
+        assertThat(spans.theExceptionEvent().get(STACK_TRACE), not(containsString("abc123")));
+    }
+
+    @Test
     @DisplayName("Should record exception with null message without NPE")
     void shouldRecordExceptionWithNullMessageWithoutNpe() {
         // Given: A throwable whose getMessage() returns null and user identity in MDC
@@ -194,7 +223,7 @@ class TracingResponseEnricherTest extends UnitTest {
         }
 
         // Then: Exception is recorded on span (recordException handles null message)
-        verify(span).recordException(throwable);
+        verify(span).recordException(eq(throwable), any(Attributes.class));
         verify(span).setStatus(StatusCode.ERROR);
     }
 

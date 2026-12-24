@@ -3,8 +3,11 @@ package io.github.jframe.tracing.aspect;
 import io.github.jframe.autoconfigure.properties.OpenTelemetryProperties;
 import io.github.jframe.logging.ecs.EcsField;
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import io.github.jframe.security.AuthenticationConstants;
 import io.github.jframe.tracing.MethodExclusionRules;
+import io.github.jframe.tracing.SpanExceptionRecorder;
 import io.github.jframe.tracing.SpanNamingUtil;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
@@ -41,6 +44,8 @@ public class TracingAspect {
     private final Tracer tracer;
 
     private final OpenTelemetryProperties openTelemetryProperties;
+
+    private final PasswordMasker passwordMasker;
 
     /**
      * Intercepts method calls in classes annotated with @Traced and creates a span for the method execution.
@@ -104,14 +109,14 @@ public class TracingAspect {
             return result;
         } catch (final Throwable throwable) {
             final long durationMs = (System.nanoTime() - startTime) / 1_000_000;
-            span.recordException(throwable);
+            SpanExceptionRecorder.recordException(span, throwable, passwordMasker);
             span.setStatus(StatusCode.ERROR);
             log.error(
                 "[OPENTELEMETRY] Failed {} in {}ms | error={} message={}",
                 spanName,
                 durationMs,
                 throwable.getClass().getSimpleName(),
-                throwable.getMessage() != null ? throwable.getMessage() : ""
+                throwable.getMessage() != null ? HttpUriMasker.maskText(throwable.getMessage(), passwordMasker) : ""
             );
             throw throwable;
         } finally {

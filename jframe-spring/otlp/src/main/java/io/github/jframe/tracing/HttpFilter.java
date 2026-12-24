@@ -2,8 +2,6 @@ package io.github.jframe.tracing;
 
 import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.masker.type.PasswordMasker;
-import io.github.jframe.logging.util.HttpBodyUtil;
-import io.github.jframe.logging.wrapper.BufferedClientHttpResponse;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.context.Scope;
@@ -62,7 +60,8 @@ public class HttpFilter {
                 .orElse(null);
 
             try {
-                final ClientHttpResponse response = logResponseIfEnabled(execute(span, request, body, execution));
+                final ClientHttpResponse response =
+                    logResponseWhenRead(execute(span, request, body, execution), responseLength, passwordMasker);
                 if (nonNull(span)) {
                     spanManager.get().enrichOutboundSpan(span, response.getStatusCode(), response.getHeaders());
                 }
@@ -70,7 +69,7 @@ public class HttpFilter {
                 return response;
             } catch (final Exception e) {
                 if (nonNull(span)) {
-                    span.recordException(e);
+                    SpanExceptionRecorder.recordException(span, e, passwordMasker);
                     span.setStatus(StatusCode.ERROR);
                 }
                 throw e;
@@ -97,16 +96,6 @@ public class HttpFilter {
             spanManager.get().injectTraceContext(request.getHeaders());
             return execution.execute(request, body);
         }
-    }
-
-    private ClientHttpResponse logResponseIfEnabled(final ClientHttpResponse response) throws IOException {
-        if (!isEnabled()) {
-            return response;
-        }
-        final BufferedClientHttpResponse bufferedResponse = new BufferedClientHttpResponse(response);
-        final String maskedBody = HttpBodyUtil.compressAndMaskBody(bufferedResponse.getBodyAsString(), responseLength, passwordMasker);
-        logResponse(bufferedResponse.getStatusCode(), bufferedResponse.getHeaders(), maskedBody, passwordMasker);
-        return bufferedResponse;
     }
 
     private static void addHeaderIfPresent(final HttpHeaders headers, final String name, final String value) {

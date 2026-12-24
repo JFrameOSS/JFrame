@@ -319,6 +319,27 @@ class ReactiveHttpFilterTest extends UnitTest {
     }
 
     @Test
+    @DisplayName("Should keep URL secrets in the exception off the span")
+    void shouldMaskUrlSecretsInRecordedException() {
+        // Given: An exchange that fails with a secret in the message
+        final IllegalStateException failure = new IllegalStateException("GET http://h?token=abc123 failed");
+        final WebClient client = WebClient.builder()
+            .filter(aFilterWith(aSpanManager()).getExchangeFilter(SERVICE_NAME_VALUE))
+            .exchangeFunction(request -> Mono.error(failure))
+            .baseUrl("http://" + HOST)
+            .build();
+
+        // When: Calling it
+        final Throwable thrown = assertThrows(IllegalStateException.class, () -> get(client));
+
+        // Then: The caller gets the original message and the span a masked one
+        assertThat(thrown.getMessage(), containsString("abc123"));
+        final String event = theExportedSpan().getEvents().getFirst().getAttributes().toString();
+        assertThat(event, containsString("GET http://h?token=*** failed"));
+        assertThat(event, not(containsString("abc123")));
+    }
+
+    @Test
     @DisplayName("Should end the span once when the call is cancelled before a response")
     void shouldEndSpanWhenCancelledBeforeResponse() throws InterruptedException {
         // Given: A call the server has received but not answered

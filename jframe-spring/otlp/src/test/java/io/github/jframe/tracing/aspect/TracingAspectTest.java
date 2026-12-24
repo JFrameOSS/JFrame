@@ -1,8 +1,14 @@
 package io.github.jframe.tracing.aspect;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.github.jframe.autoconfigure.properties.OpenTelemetryProperties;
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.support.RecordedSpans;
 import io.github.support.UnitTest;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanBuilder;
 import io.opentelemetry.api.trace.SpanContext;
@@ -10,6 +16,7 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 
+import java.util.List;
 import java.util.Set;
 
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -18,15 +25,23 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
+import org.slf4j.LoggerFactory;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.SPAN_ID;
 import static io.github.jframe.logging.ecs.EcsFieldNames.TRACE_ID;
+import static io.github.support.RecordedSpans.MESSAGE;
+import static io.github.support.RecordedSpans.STACK_TRACE;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -63,12 +78,14 @@ class TracingAspectTest extends UnitTest {
     @Mock
     private SpanContext spanContext;
 
+    private final PasswordMasker passwordMasker = new PasswordMasker(List.of("password"));
+
     private TracingAspect tracingAspect;
 
     @Override
     @BeforeEach
     public void setUp() {
-        tracingAspect = new TracingAspect(tracer, openTelemetryProperties);
+        tracingAspect = new TracingAspect(tracer, openTelemetryProperties, passwordMasker);
         setupSpanBuilderMocks();
         setupEcsFields();
     }
@@ -193,11 +210,59 @@ class TracingAspectTest extends UnitTest {
         assertThrows(RuntimeException.class, () -> tracingAspect.traceClass(joinPoint));
 
         // And: Exception is recorded on span via OTLP API
-        verify(span).recordException(cause);
+        verify(span).recordException(eq(cause), any(Attributes.class));
         verify(span).setStatus(StatusCode.ERROR);
 
         // And: Span is always ended
         verify(span).end();
+    }
+
+    @Test
+    @DisplayName("Should keep URL secrets off the span and rethrow the original exception")
+    void traceClass_whenMessageHoldsUrlSecret_shouldMaskItOnSpan() throws Throwable {
+        // Given: A traced method that fails with a secret in the message
+        final RecordedSpans spans = new RecordedSpans();
+        final IllegalStateException failure = new IllegalStateException("GET http://h?token=abc123 failed");
+        when(joinPoint.getTarget()).thenReturn(new Object());
+        when(signature.getName()).thenReturn("call");
+        when(joinPoint.getSignature()).thenReturn(signature);
+        when(joinPoint.proceed()).thenThrow(failure);
+
+        // When: The aspect intercepts it
+        final TracingAspect aspect = new TracingAspect(spans.tracer(), openTelemetryProperties, passwordMasker);
+        final Throwable thrown = assertThrows(IllegalStateException.class, () -> aspect.traceClass(joinPoint));
+
+        // Then: The caller gets the original exception and the span a masked one
+        assertThat(thrown, is(sameInstance(failure)));
+        assertThat(spans.theExceptionEvent().get(MESSAGE), is("GET http://h?token=*** failed"));
+        assertThat(spans.theExceptionEvent().get(STACK_TRACE), not(containsString("abc123")));
+    }
+
+    @Test
+    @DisplayName("Should keep URL secrets out of the error log")
+    void traceClass_whenMessageHoldsUrlSecret_shouldMaskItInLog() throws Throwable {
+        // Given: A traced method that fails with a secret in the message
+        when(joinPoint.getTarget()).thenReturn(new Object());
+        when(signature.getName()).thenReturn("call");
+        when(joinPoint.getSignature()).thenReturn(signature);
+        when(joinPoint.proceed()).thenThrow(new IllegalStateException("GET http://h?token=abc123 failed"));
+        final Logger logger = (Logger) LoggerFactory.getLogger(TracingAspect.class);
+        final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        // When: The aspect intercepts it
+        try {
+            assertThrows(IllegalStateException.class, () -> tracingAspect.traceClass(joinPoint));
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        // Then: The logged message is masked
+        assertThat(
+            appender.list.getLast().getFormattedMessage(),
+            endsWith("error=IllegalStateException message=GET http://h?token=*** failed")
+        );
     }
 
     @Test
@@ -215,7 +280,7 @@ class TracingAspectTest extends UnitTest {
         assertThrows(NullPointerException.class, () -> tracingAspect.traceClass(joinPoint));
 
         // And: Exception is recorded on span (even with null message)
-        verify(span).recordException(npe);
+        verify(span).recordException(eq(npe), any(Attributes.class));
     }
 
     @Test

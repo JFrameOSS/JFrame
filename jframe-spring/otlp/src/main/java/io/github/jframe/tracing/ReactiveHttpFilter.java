@@ -94,7 +94,7 @@ public class ReactiveHttpFilter {
         return withCurrentSpan(exchange, span)
             .doOnNext(response -> manager.enrichOutboundSpan(span, response.statusCode(), response.headers().asHttpHeaders()))
             .doOnError(throwable -> {
-                span.recordException(throwable);
+                SpanExceptionRecorder.recordException(span, throwable, passwordMasker);
                 span.setStatus(StatusCode.ERROR);
             })
             .doOnTerminate(() -> finishIfActive(manager, span))
