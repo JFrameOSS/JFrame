@@ -60,8 +60,8 @@ public class TracedRestClientFactory {
      * @param connectTimeout connect timeout, must be positive
      * @param readTimeout    read timeout, must be positive
      * @param tlsOptions     TLS trust configuration
-     * @param guard          verifies the addresses of every new connection; replacing the request factory removes it
-     * @return an independent builder
+     * @param guard          verifies the addresses of every new connection; replacing the request factory is refused
+     * @return an independent builder whose {@code requestFactory(...)} throws {@link IllegalStateException}
      */
     public RestClient.Builder builder(
         final String serviceName,
@@ -72,7 +72,9 @@ public class TracedRestClientFactory {
 
         requireValid(serviceName, connectTimeout, readTimeout, tlsOptions);
         Objects.requireNonNull(guard, "guard must not be null");
-        return builder(serviceName, sslFactory.createRequestFactory(tlsOptions, connectTimeout, readTimeout, guard));
+        return AddressGuardPreserver.preserve(
+            builder(serviceName, sslFactory.createRequestFactory(tlsOptions, connectTimeout, readTimeout, guard))
+        );
     }
 
     private RestClient.Builder builder(final String serviceName, final ClientHttpRequestFactory requestFactory) {

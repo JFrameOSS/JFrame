@@ -17,14 +17,22 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
@@ -33,11 +41,16 @@ import com.sun.net.httpserver.HttpServer;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.containsStringIgnoringCase;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /** Tests clients created with an {@link OutboundAddressGuard}, against local servers and stubbed host names. */
 @DisplayName("Factory - Guarded RestClient")
@@ -189,10 +202,122 @@ class GuardedRestClientTest extends UnitTest {
         assertThat(requestFactoryException.getMessage(), containsStringIgnoringCase("guard must not be null"));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("routesToRequestFactory")
+    @DisplayName("Should refuse to replace the request factory and keep the guard")
+    void shouldRefuseToReplaceRequestFactoryAndKeepGuard(final String route, final UnaryOperator<RestClient.Builder> derivation) {
+        // Given: A builder derived from a guarded one, for a client that allows no internal addresses
+        final RestClient.Builder builder = derivation.apply(aGuardedBuilder());
+
+        // When: Replacing its request factory
+        final IllegalStateException exception = assertThrows(
+            IllegalStateException.class,
+            () -> builder.requestFactory(new SimpleClientHttpRequestFactory())
+        );
+
+        // Then: The message names the guard and the alternative
+        assertThat(exception.getMessage(), containsString("address guard"));
+        assertThat(exception.getMessage(), containsString("builder(...)"));
+
+        // And: The builder still creates guarded clients
+        final ResourceAccessException refusal =
+            assertThrows(ResourceAccessException.class, () -> get(builder.build(), urlOf(LOOPBACK)));
+        assertThat(refusal.getCause(), is(instanceOf(OutboundAddressRefusedException.class)));
+        assertThat(requestedPaths, is(empty()));
+    }
+
+    @Test
+    @DisplayName("Should refuse to bind a mock server to a guarded builder")
+    void shouldRefuseToBindMockServer() {
+        // Given: A guarded builder
+        final RestClient.Builder builder = aGuardedBuilder();
+
+        // When & Then: Binding fails, because it replaces the request factory
+        assertThrows(IllegalStateException.class, () -> MockRestServiceServer.bindTo(builder).build());
+    }
+
+    @Test
+    @DisplayName("Should allow replacing the request factory of an unguarded builder")
+    void shouldAllowReplacingRequestFactoryOfUnguardedBuilder() {
+        // Given: An unguarded builder bound to a mock server, which replaces its request factory
+        final RestClient.Builder builder = factory.builder("partner", TIMEOUT, TIMEOUT);
+        MockRestServiceServer.bindTo(builder).build().expect(requestTo("/mocked")).andRespond(withSuccess("mocked", MediaType.TEXT_PLAIN));
+
+        // When: Calling through the built client
+        final String body = get(builder.build(), "/mocked");
+
+        // Then: The mock server answers
+        assertThat(body, is(equalTo("mocked")));
+    }
+
+    @Test
+    @DisplayName("Should keep customisations and independent clones on a guarded builder")
+    void shouldKeepCustomisationsAndIndependentClones() {
+        // Given: A guarded builder, and a clone and a mutated client with their own base URL
+        final RestClient.Builder original = aGuardedBuilder(LOOPBACK_RANGE).baseUrl(urlOf(LOOPBACK) + "/original");
+        final RestClient cloned = original.clone().baseUrl(urlOf(LOOPBACK) + "/cloned").build();
+        final RestClient mutated = original.build().mutate().apply(builder -> builder.baseUrl(urlOf(LOOPBACK) + "/mutated")).build();
+
+        // When: Calling through each
+        get(original.build(), "/1");
+        get(cloned, "/2");
+        get(mutated, "/3");
+
+        // Then: Each uses its own base URL
+        assertThat(requestedPaths, contains("/original/1", "/cloned/2", "/mutated/3"));
+    }
+
+    @Test
+    @DisplayName("Should surface builder exceptions unwrapped and stay equal to itself")
+    void shouldSurfaceBuilderExceptionsUnwrapped() {
+        // Given: A guarded builder and a failing customiser
+        final RestClient.Builder builder = aGuardedBuilder();
+        final UnsupportedOperationException failure = new UnsupportedOperationException();
+
+        // When & Then: Spring's and the caller's own exceptions arrive as thrown
+        assertThrows(IllegalArgumentException.class, () -> builder.requestInterceptor(null));
+        assertThat(
+            assertThrows(UnsupportedOperationException.class, () -> builder.apply(ignored -> {
+                throw failure;
+            })),
+            is(sameInstance(failure))
+        );
+
+        // And: The builder and its client can be used in collections
+        final RestClient client = builder.build();
+        assertThat(builder, is(equalTo(builder)));
+        assertThat(client, is(equalTo(client)));
+    }
+
+    private static Stream<Arguments> routesToRequestFactory() {
+        return Stream.of(
+            aRoute("builder", builder -> builder),
+            aRoute("chained call", builder -> builder.defaultHeader("X-Caller", "test")),
+            aRoute("clone", RestClient.Builder::clone),
+            aRoute("apply result", builder -> builder.apply(ignored -> {})),
+            aRoute("apply consumer", GuardedRestClientTest::captureFromApply),
+            aRoute("mutate", builder -> builder.build().mutate()),
+            aRoute("mutate twice", builder -> builder.build().mutate().build().mutate())
+        );
+    }
+
+    private static Arguments aRoute(final String name, final UnaryOperator<RestClient.Builder> derivation) {
+        return Arguments.of(name, derivation);
+    }
+
+    private static RestClient.Builder captureFromApply(final RestClient.Builder builder) {
+        final AtomicReference<RestClient.Builder> captured = new AtomicReference<>();
+        builder.apply(captured::set);
+        return captured.get();
+    }
+
     private RestClient aGuardedClient(final String... allowedRanges) {
+        return aGuardedBuilder(allowedRanges).build();
+    }
+
+    private RestClient.Builder aGuardedBuilder(final String... allowedRanges) {
         return factory
-            .builder("partner", TIMEOUT, TIMEOUT, TlsOptions.defaultTrustStore(), OutboundAddressGuard.create(allowedRanges))
-            .build();
+            .builder("partner", TIMEOUT, TIMEOUT, TlsOptions.defaultTrustStore(), OutboundAddressGuard.create(allowedRanges));
     }
 
     private TracedRestClientFactory aRestClientFactory() {
