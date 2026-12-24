@@ -214,12 +214,15 @@ All classes in `io.github.jframe.datasource.search.fields` are `final`.
 | Date | `DateField` | `>= ? AND/OR <= ?` |
 | Enum | `EnumField` | `= ?` |
 | Multi enum | `MultiEnumField` | `IN (...)` |
+| UUID | `UuidField` | `= ?` |
+| Decimal | `DecimalField` | `= ?` |
+| Custom | `CustomField` | Defined by the filter |
 
-All support inverse (`!` prefix) for negation.
+`TextField`, `EnumField`, `NumericField`, `UuidField` and `DecimalField` support inverse (`!` prefix): not equal or null.
 
 > **Fuzzy escaping (since 1.7.0):** `%`, `_`, and `\` in user-supplied terms are escaped before the `LIKE` predicate, so they match literally. Lowercasing uses `Locale.ROOT`.
 
-> **Strict since 1.7.0:** Field types throw `InvalidFieldValueException` for unparseable values. `toSearchCriteria()` catches these and re-throws as `InvalidSearchException` (400). Unknown field names are also rejected. Null/blank values still produce no filter.
+> **Strict since 1.7.0:** Field types throw `InvalidFieldValueException` for unparseable values. `toSearchCriteria()` catches these and re-throws as `InvalidSearchException` (400). Unknown field names are also rejected. Blank handling differs per type: a blank `NUMERIC` value filters on 0, and blank `UUID` and `DECIMAL` values are rejected.
 
 ### Search metadata base
 
