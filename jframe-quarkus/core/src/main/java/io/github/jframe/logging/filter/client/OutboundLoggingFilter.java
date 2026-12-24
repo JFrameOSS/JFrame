@@ -4,6 +4,7 @@ import io.github.jframe.logging.LoggingConfig;
 import io.github.jframe.logging.filter.FilterConfig;
 import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.jframe.logging.util.HttpHeaderMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
@@ -68,7 +69,7 @@ public class OutboundLoggingFilter implements ClientRequestFilter, ClientRespons
         final boolean enabled = isLoggingEnabled(uri);
         requestContext.setProperty(PROPERTY_KEY, enabled);
         if (enabled) {
-            log.debug("[EXTERNAL] Outbound request is: {} {} {}", method, uri, mask(headers));
+            log.debug("[EXTERNAL] Outbound request is: {} {} {}", method, HttpUriMasker.mask(uri, passwordMasker), mask(headers));
         }
     }
 

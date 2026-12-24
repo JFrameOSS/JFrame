@@ -2,6 +2,7 @@ package io.github.jframe.tracing.enricher;
 
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.jframe.security.QuarkusAuthenticationUtil;
 import io.github.support.UnitTest;
 import io.opentelemetry.api.trace.Span;
@@ -9,6 +10,7 @@ import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.StatusCode;
 
 import java.net.URI;
+import java.util.List;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.MediaType;
@@ -18,9 +20,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
+import org.mockito.Spy;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.*;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -29,6 +34,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -70,6 +76,9 @@ public class TracingEnricherTest extends UnitTest {
 
     @Mock
     private QuarkusAuthenticationUtil authUtil;
+
+    @Spy
+    private PasswordMasker passwordMasker = new PasswordMasker(List.of("password"));
 
     @InjectMocks
     private TracingEnricher enricher;
@@ -228,6 +237,51 @@ public class TracingEnricherTest extends UnitTest {
         verify(span).setAttribute(SPAN_HTTP_STATUS_CODE.getKey(), STATUS_CODE_VALUE);
         verify(span).setAttribute(SPAN_HTTP_CONTENT_TYPE.getKey(), CONTENT_TYPE_VALUE);
         verify(span).setAttribute(SPAN_HTTP_CONTENT_LENGTH.getKey(), CONTENT_LENGTH_VALUE);
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(
+        {
+            "access_token=secret&page=1, access_token=***&page=1",
+            "password=se%26cret&page=1, password=***&page=1",
+            "name=a%26b&page=1, name=a%26b&page=1",
+            ", ''"
+        }
+    )
+    @DisplayName("Should set raw query on span with only credentials masked")
+    public void shouldSetRawQueryOnSpanWithOnlyCredentialsMasked(final String query, final String expected) throws Exception {
+        // Given: A recording span and a request with the query
+        final ContainerRequestContext requestContext = aRequestContextWithQuery(query);
+
+        // When: doEnrich is called
+        try (MockedStatic<Span> spanStatic = mockStatic(Span.class)) {
+            spanStatic.when(Span::current).thenReturn(span);
+
+            enricher.doEnrich(new ErrorResponseResource(), new RuntimeException("test error"), requestContext, STATUS_CODE_VALUE);
+        }
+
+        // Then: Credentials are masked, other parameters stay as sent
+        verify(span).setAttribute(SPAN_HTTP_QUERY.getKey(), expected);
+    }
+
+    @Test
+    @DisplayName("Should not set user info on span when the request URL contains it")
+    public void shouldNotSetUserInfoOnSpanWhenRequestUrlContainsIt() throws Exception {
+        // Given: A request URL with user info
+        final ContainerRequestContext requestContext = aRequestContext();
+        final URI requestUri = URI.create("https://user:secret-pass@api.example.com" + REQUEST_URI_PATH);
+        when(requestContext.getUriInfo().getRequestUri()).thenReturn(requestUri);
+
+        // When: doEnrich is called
+        try (MockedStatic<Span> spanStatic = mockStatic(Span.class)) {
+            spanStatic.when(Span::current).thenReturn(span);
+
+            enricher.doEnrich(new ErrorResponseResource(), new RuntimeException("test error"), requestContext, STATUS_CODE_VALUE);
+        }
+
+        // Then: Only the path is set and no attribute holds the user info
+        verify(span).setAttribute(SPAN_HTTP_URI.getKey(), REQUEST_URI_PATH);
+        verify(span, never()).setAttribute(any(String.class), contains("secret-pass"));
     }
 
     // ======================== TEST 4: NON-RECORDING SPAN → NO ENRICHMENT ========================

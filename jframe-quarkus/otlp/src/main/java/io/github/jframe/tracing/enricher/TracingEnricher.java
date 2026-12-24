@@ -3,6 +3,8 @@ package io.github.jframe.tracing.enricher;
 import io.github.jframe.exception.enricher.ErrorResponseEnricher;
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import io.github.jframe.security.AuthenticationConstants;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
@@ -10,6 +12,7 @@ import io.quarkus.arc.properties.IfBuildProperty;
 
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ContainerRequestContext;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.*;
@@ -23,7 +26,7 @@ import static io.github.jframe.logging.ecs.EcsFieldNames.*;
  * <li>Sets the {@code traceId} and {@code spanId} fields on the error response resource</li>
  * <li>Marks the span status as {@link StatusCode#ERROR} and records the exception via
  * {@code span.recordException()}</li>
- * <li>Attaches HTTP metadata attributes (URI, method, status code, content type, etc.)</li>
+ * <li>Attaches HTTP metadata attributes (URI, query without credentials, method, status code, content type, etc.)</li>
  * <li>Attaches correlation IDs from MDC (transaction ID, request ID)</li>
  * <li>Attaches the authenticated subject from the security context</li>
  * </ul>
@@ -39,6 +42,9 @@ import static io.github.jframe.logging.ecs.EcsFieldNames.*;
 @Priority(ErrorResponseEnricher.BUILT_IN_PRIORITY)
 @ApplicationScoped
 public class TracingEnricher implements ErrorResponseEnricher {
+
+    @Inject
+    private PasswordMasker passwordMasker;
 
     /**
      * No-arg constructor required by CDI.
@@ -74,7 +80,7 @@ public class TracingEnricher implements ErrorResponseEnricher {
             currentSpan.setAttribute(SPAN_HTTP_REQUEST_ID.getKey(), requestId);
         }
         currentSpan.setAttribute(SPAN_HTTP_URI.getKey(), requestContext.getUriInfo().getRequestUri().getPath());
-        final String query = requestContext.getUriInfo().getRequestUri().getQuery();
+        final String query = HttpUriMasker.maskQuery(requestContext.getUriInfo().getRequestUri().getRawQuery(), passwordMasker);
         currentSpan.setAttribute(SPAN_HTTP_QUERY.getKey(), query != null ? query : "");
         currentSpan.setAttribute(SPAN_HTTP_METHOD.getKey(), requestContext.getMethod());
         currentSpan.setAttribute(SPAN_HTTP_STATUS_CODE.getKey(), statusCode);
