@@ -74,11 +74,8 @@ public class ResourceLoaderUtil {
      */
     public static Resource getResource(final String path) {
         final String remainder = RESOURCES_FOLDER.matcher(path).replaceFirst("");
-        if (remainder.isEmpty() && !path.isEmpty()) {
-            throw new ResourceNotFoundException();
-        }
         return findResource(path)
-            .or(() -> findResource(remainder))
+            .or(() -> remainder.isEmpty() ? Optional.empty() : findResource(remainder))
             .orElseThrow(ResourceNotFoundException::new);
     }
 

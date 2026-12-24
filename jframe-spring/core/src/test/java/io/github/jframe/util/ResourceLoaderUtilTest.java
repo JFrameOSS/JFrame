@@ -39,7 +39,8 @@ class ResourceLoaderUtilTest extends UnitTest {
         {
             "resource-loader/web-resources/message.txt, folder name",
             "resource-loader/resources-list.txt, file name",
-            "resource-loader/resources/message.txt, whole folder"
+            "resource-loader/resources/message.txt, whole folder",
+            "resource-loader/file/resources, file named resources"
         }
     )
     @DisplayName("Should load resource when its classpath path contains the word resources")
@@ -95,6 +96,24 @@ class ResourceLoaderUtilTest extends UnitTest {
 
         // When & Then: Loading it throws the resource-not-found exception
         assertThrows(ResourceNotFoundException.class, () -> ResourceLoaderUtil.getResource(path));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings = {
+            "resource-loader/resources",
+            "resource-loader/resources/"
+        }
+    )
+    @DisplayName("Should return the folder when a classpath folder is itself named resources")
+    void shouldReturnFolderWhenClasspathFolderIsNamedResources(final String path) throws IOException {
+        // Given: A classpath folder named "resources"
+
+        // When: Loading it as resource
+        final Resource resource = ResourceLoaderUtil.getResource(path);
+
+        // Then: That folder is returned, not the classpath root
+        assertThat(resource.getURL().getPath(), endsWith(path));
     }
 
     @ParameterizedTest(name = "\"{0}\"")
