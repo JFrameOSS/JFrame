@@ -47,8 +47,15 @@ public final class EncryptionKeyRing {
         return new Builder(currentKeyId, currentKey);
     }
 
-    /** Encrypts the text with the current key and a fresh nonce. */
+    /**
+     * Encrypts the text with the current key and a fresh nonce.
+     *
+     * @throws IllegalArgumentException if the text contains an unpaired surrogate
+     */
     public String encrypt(final String plaintext) {
+        if (!StandardCharsets.UTF_8.newEncoder().canEncode(plaintext)) {
+            throw new IllegalArgumentException("Text contains an unpaired surrogate");
+        }
         final byte[] nonce = new byte[NONCE_LENGTH];
         RANDOM.nextBytes(nonce);
         try {

@@ -67,6 +67,31 @@ class EncryptionKeyRingTest extends UnitTest {
         assertThat(decrypted, is(equalTo(plaintext)));
     }
 
+    @ParameterizedTest(name = "case {index}")
+    @ValueSource(
+        strings = {
+            // High surrogate at the end, high surrogate before text, low surrogate, reversed pair
+            "secret\uD83D",
+            "\uD83Dsecret",
+            "secret\uDD11",
+            "secret\uDD11\uD83D"
+        }
+    )
+    @DisplayName("Should refuse to encrypt without echoing text when it has an unpaired surrogate")
+    void shouldRefuseToEncryptWithoutEchoingTextWhenItHasUnpairedSurrogate(final String plaintext) {
+        // Given: A key ring
+        final EncryptionKeyRing keyRing = aKeyRing();
+
+        // When: Encrypting text that UTF-8 cannot represent
+        final IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> keyRing.encrypt(plaintext)
+        );
+
+        // Then: Neither the exception nor its causes reveal the text
+        assertThat(ExceptionUtils.getStackTrace(exception), not(containsString("secret")));
+    }
+
     @Test
     @DisplayName("Should give different output when same text is encrypted twice")
     void shouldGiveDifferentOutputWhenSameTextIsEncryptedTwice() {
@@ -319,6 +344,16 @@ class EncryptionKeyRingTest extends UnitTest {
                 .olderKey(duplicateId, LEGACY_KEY)
                 .build()
         );
+    }
+
+    @Test
+    @DisplayName("Should refuse legacy key when one is already set")
+    void shouldRefuseLegacyKeyWhenOneIsAlreadySet() {
+        // Given: A builder with a legacy key
+        final EncryptionKeyRing.Builder builder = EncryptionKeyRing.builder(CURRENT_ID, CURRENT_KEY).legacyKey(LEGACY_KEY);
+
+        // When & Then: Setting another legacy key fails
+        assertThrows(IllegalArgumentException.class, () -> builder.legacyKey(OLDER_KEY));
     }
 
     @Test
