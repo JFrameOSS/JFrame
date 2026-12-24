@@ -10,7 +10,7 @@ RuntimeException
       ├─ HttpException (+ ApiStatus, + errorCode, + errorReason, + ApiError constructor)
       │   ├─ BadRequestException (400)
       │   ├─ ResourceNotFoundException (404)
-      │   └─ RateLimitExceededException (429, + limit/remaining/resetDate)
+      │   └─ RateLimitExceededException (429, + limit/remaining/resetDate, `retryAfterSeconds(now)`)
       └─ ValidationException (+ ValidationResult with List<ValidationError>)
 ```
 
@@ -23,6 +23,8 @@ RuntimeException
 - `InvalidSearchErrorResponseResource` — adds searchableFields extension
 - `InvalidPageErrorResponseResource` — adds rejectedParameter, rejectedValue extensions
 - `ExceptionResponseFactory` — functional interface to create responses from exceptions
+
+`ApiStatus.fromStatusCode(int)` returns `Optional<ApiStatus>`; `UNPROCESSABLE_CONTENT` is 422.
 
 ## ECS Structured Logging
 
@@ -109,6 +111,10 @@ Type-safe, framework-agnostic search criteria system.
 
 UUID and DECIMAL read `textValue` and accept dotted join paths. DECIMAL: optional sign, digits on both sides of any point.
 
+Blank `NUMERIC`, `UUID` and `DECIMAL` values are rejected (400).
+
+**Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
+
 **Custom filters** (in an `AbstractSearchMetaData` subclass; column is for sorting only):
 
 ```java
@@ -176,6 +182,8 @@ ValidationResult result = validator.validate(order);
 result.throwIfInvalid();
 ```
 
+`whenNullOrBlank(code)` rejects `null` or blank text. Put `whenNull` first in a chain: after a match, later predicates are not called.
+
 ## Password Masking
 
 ```java
@@ -185,6 +193,10 @@ String safe = masker.maskPasswordsIn(jsonOrUri);
 ```
 
 Built-in maskers: `JsonPasswordMasker`, `UriQueryStringPasswordMasker`.
+
+`HttpHeaderMasker` always masks `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, `Api-Key`, `X-Auth-Token`, `X-Access-Token`, `Private-Token`, `X-CSRF-Token`, `X-XSRF-Token`, `X-Amz-Security-Token`. Add project headers to `jframe.logging.fields-to-mask`.
+
+`HttpUriMasker.mask(URI, PasswordMasker)` / `maskQuery(rawQuery, PasswordMasker)`: removes user info and turns sensitive query values (also empty ones) into `***`. Fragments are not masked.
 
 ## Tracing Utilities
 

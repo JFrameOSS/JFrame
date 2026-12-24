@@ -74,6 +74,8 @@ jframe:
       - secret
 ```
 
+Headers and URLs: see [log masking](core.md#log-masking).
+
 ### Custom logger
 
 Replace the default request/response logger:
@@ -97,12 +99,14 @@ The `@ConditionalOnMissingBean` on the default ensures your bean takes precedenc
 |-----------|-------------|---------------|
 | `HttpException` (Dynamic) | Dynamic | `ErrorResponseResource` (error code + reason from `ApiError`) |
 | `ValidationException` | 400 | `ValidationErrorResponseResource` (with field errors) |
-| `RateLimitExceededException` | 429 | `RateLimitErrorResponseResource` (with limit headers) |
+| `RateLimitExceededException` | 429 | `RateLimitErrorResponseResource` (with limit and `Retry-After` headers) |
 | `MethodArgumentNotValidException` | 400 | Validation errors from `@Valid` |
 | Spring MVC exceptions (404, 405, 415, etc.) | Dynamic | `ErrorResponseResource` with jFrame enrichment |
 | `AuthenticationException` | 401 | `ErrorResponseResource` |
 | `AccessDeniedException` | 403 | `ErrorResponseResource` |
 | `Throwable` (catch-all) | 500 | `ErrorResponseResource` |
+
+`Retry-After` is whole seconds until the reset date, rounded up, at least 1; absent without a reset date. `ErrorResponseWriter`, used by security filters, sends neither it nor `X-RateLimit-*` headers.
 
 ### Fallback `/error` controller
 
@@ -136,7 +140,7 @@ Content type: `application/problem+json`. Absent extension members are omitted (
 | `ErrorCodeResponseEnricher` | `errorCode`, `detail` (from `ApiError` or HTTP status) |
 | `MethodArgumentNotValidResponseEnricher` | `errors` extension (field violations from `@Valid`) |
 | `ValidationErrorResponseEnricher` | `errors` extension (field violations from `ValidationException`) |
-| `RateLimitResponseEnricher` | `limit`, `remaining`, `resetDate` extensions (rate limit headers still set) |
+| `RateLimitResponseEnricher` | `limit`, `remaining`, `resetDate` extensions (rate limit headers and `Retry-After` still set) |
 | `TransactionIdResponseEnricher` | `txId` extension |
 | `TracingResponseEnricher` *(spring-otlp)* | `traceId`, `spanId` extensions |
 
@@ -243,6 +247,8 @@ public RestTemplate restTemplate(LoggingClientHttpRequestInterceptor interceptor
     return rt;
 }
 ```
+
+Headers and URL secrets are [masked](core.md#log-masking).
 
 ## Resource loading
 

@@ -90,7 +90,7 @@ Quarkus OTEL extension auto-extracts inbound `traceparent` headers.
 
 Consumers of this API can also read the W3C `traceparent` header in response headers, which contains the same trace ID in standard format.
 
-Error span attributes: `error=true`, `error.type`, `error.message`, `http.status_code`, `http.method`, `http.uri`.
+Error span attributes: `error=true`, `error.type`, `error.message`, `http.status_code`, `http.method`, `http.uri`. The query attribute is recorded as sent, with [secrets masked](core.md#log-masking).
 
 ## Auto-instrumentation defaults
 

@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`OutboundAddressGuard`** — opt-in refusal of hosts that resolve to internal or reserved addresses, with allowed CIDR ranges; throws `OutboundAddressRefusedException`
 - **Guarded HTTP clients** — `TracedRestClientFactory.builder(...)` and `HttpClientSSLFactory.createRequestFactory(...)` overloads that take an `OutboundAddressGuard`
 - **`EncryptionKeyRing`** — AES-GCM text encryption with an authenticated key id, key rotation and an optional legacy key; decryption failures throw `DecryptionException`, invalid Unicode input to `encrypt` throws `IllegalArgumentException`
+- **`HttpUriMasker`** — removes user info and masks sensitive query parameters in URIs
+- **`ApiStatus.UNPROCESSABLE_CONTENT`** (422)
+- **`FieldRejection.whenNullOrBlank(code)`** — rejects `null` or blank text
+- **`Retry-After`** — sent on 429 responses that have a reset date
 
 ### Changed
 
@@ -32,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING: Validation takes `Predicate`** instead of Hamcrest `Matcher` in `ValidationResult` and `FieldRejection`; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
 - **BREAKING: `WebClient` support moved** — `HttpFilter.getExchangeFilter` to `ReactiveHttpFilter` and `HttpLogger.logReactiveResponse` to `ReactiveHttpLogger`; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
 - **BREAKING: `SpanManager.injectTraceContext`** takes a carrier and a `TextMapSetter`; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
+- **BREAKING: `SpanManager`, `TracingResponseEnricher` and `DefaultRequestResponseLogger` constructors**, and `CoreAutoConfiguration.requestResponseLogger(...)`, take a `PasswordMasker`; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md)
+- **BREAKING: Blank `NUMERIC` search values** are rejected with 400 (was: filtered on 0); see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md#6-blank-numeric-search-values)
+- **422 responses** — Problem Details `title` is "Unprocessable Content" (was "Client Error")
+- **Empty `WebClient` response bodies** — reach the caller as empty; `bodyToMono(String.class)` used to give `""`
+- **`WebClient` response logging** — logged once the body is read, released, cancelled or has failed, not at all if never subscribed to
+- **Span query attributes** — outbound client spans (Spring) and error spans (Quarkus) record the query as sent, not decoded
 
 ### Removed
 
@@ -39,15 +49,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`ResourceLoaderUtil`** resolves paths that merely contain the word `resources`; paths with nothing after the `resources` folder now throw `ResourceNotFoundException`
+- **`ResourceLoaderUtil`** tries the given path first, so paths containing or ending in `resources` load; unresolved paths with nothing after the `resources` folder throw `ResourceNotFoundException`
 - **Outbound trace context** — called services now appear under the client span, in the same trace
 - **`WebClient` `traceparent`** — an existing header is replaced instead of duplicated
 - **`WebClient` spans** — failed calls end with an error, cancelled calls end without error status; the span ends when response headers arrive, so later body failures are not marked
 - **`WebClient` MDC** — the call's transaction and request ids are no longer left on the thread after the response; see [lighter dependencies guide](../../docs/migration/2.0.0-lighter-dependencies.md#mdc-after-a-response)
-- **`WebClient` response bodies** — streamed when `HttpLogger` DEBUG is off; body read errors reach the caller unchanged; response cookies are kept when logging is on
+- **`WebClient` response bodies** — streamed to the caller, so logging no longer fails bodies above 256 KB; body read errors reach the caller unchanged; response cookies are kept when logging is on
+- **Client spans** — current while a `RestClient` or `RestTemplate` call executes; for `WebClient` only until `subscribe` returns
+- **Quarkus 422** — `errorCode` is `UNPROCESSABLE_CONTENT` (was `422`), with the same `detail` as Spring
 
 ### Security
 
+- **Credential headers** — `X-Api-Key`, `Api-Key`, `X-Auth-Token`, `X-Access-Token`, `Private-Token`, `X-CSRF-Token`, `X-XSRF-Token` and `X-Amz-Security-Token` are masked by default
+- **Header logging** — `Authorization`, `Cookie` and other credential headers were logged in clear text by Spring (inbound and `LoggingClientHttpRequestInterceptor`; releases 0.2.0 to 1.9.0) and Quarkus (inbound; 1.0.0 to 1.9.0); they are now masked. Check existing logs for credentials and rotate any that were exposed
+- **URL secrets** — masked in span query attributes, `HttpFilter`, `ReactiveHttpFilter` and Spring `LoggingClientHttpRequestInterceptor` request logs, and Quarkus outbound logs
 - **Apache Tomcat 11.0.30** (was 11.0.27) — fixes [CVE-2026-118028](https://tomcat.apache.org/security-11.html) (`RewriteValve` rules do not stop processing) and other Tomcat advisories
 - **springdoc 3.3.1** — fixes [GHSA-x95v-pjqx-w86x](https://github.com/springdoc/springdoc-openapi/security/advisories/GHSA-x95v-pjqx-w86x): a request's `Host` header could leak into the OpenAPI description served to other clients
 - **OpenTelemetry API 1.68.0** (Spring modules, was 1.62.0) — fixes [CVE-2026-118259](https://github.com/open-telemetry/opentelemetry-java/security/advisories/GHSA-ccrj-gw8r-854m), excessive CPU use when parsing `tracestate`. Quarkus OTLP modules still resolve 1.62.0; see [known issues](../../docs/modules/quarkus-otlp.md#known-issues)

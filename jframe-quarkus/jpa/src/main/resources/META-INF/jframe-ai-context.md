@@ -34,6 +34,8 @@ public class UserSearchMetaData extends AbstractPanacheSearchMetaData {
 
 Custom filters: `addField(field, column, SearchFilter, sortable)`; see the core AI context (never `ignoreMalformed`/`ignoreBlank` access-restricting fields).
 
+**Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
+
 **Methods:**
 - `toSearchCriteria(List<SearchInput>)` → `List<SearchCriterium>`
 - `toSort(List<SortableColumn>)` → Panache `Sort` (returns null if empty)

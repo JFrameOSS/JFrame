@@ -77,7 +77,6 @@ public enum JFrameErrorCode implements ApiError {
 **Status-derived codes** (BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, NOT_ACCEPTABLE, UNSUPPORTED_MEDIA_TYPE): error code = status name, reason = HTTP reason phrase. Use `JFrameErrorCode.forStatus(int)` to look up the code for a given HTTP status; returns empty when the status has no status-derived code.
 
 **Custom codes** (RATE_LIMIT_EXCEEDED, VALIDATION_ERROR, etc.): explicit error code and reason.
-```
 
 ### HttpException constructors
 
@@ -95,8 +94,10 @@ new BadRequestException(Throwable cause)
 new ResourceNotFoundException()
 new ResourceNotFoundException(Throwable cause)
 
-new RateLimitExceededException(int limit, int remaining, ZonedDateTime resetDate)
+new RateLimitExceededException(int limit, int remaining, OffsetDateTime resetDate)
 ```
+
+`retryAfterSeconds(Instant now)` returns the `Retry-After` value: whole seconds, rounded up, at least 1; empty without a reset date.
 
 ### ApiStatus enum
 
@@ -105,7 +106,7 @@ Framework-independent HTTP status of an `ApiError`, in `io.github.jframe.excepti
 ```java
 ApiStatus.NOT_FOUND.getStatusCode();     // 404
 ApiStatus.NOT_FOUND.getReasonPhrase();   // "Not Found"
-ApiStatus.fromStatusCode(429);           // TOO_MANY_REQUESTS, or null when unknown
+ApiStatus.fromStatusCode(429);           // Optional[TOO_MANY_REQUESTS], empty when unknown
 ```
 
 ### ErrorResponseResource fields
@@ -161,6 +162,14 @@ validator.validateAndThrow(request);  // throws ValidationException
 
 // Option 3: throw from a result you filled yourself, e.g. in a validator with extra arguments
 result.throwIfInvalid();  // throws ValidationException if it has errors
+```
+
+### Null or blank values
+
+`whenNullOrBlank(code)` rejects `null` or blank text; other types are only checked for `null`.
+
+```java
+result.rejectField("name", name).whenNullOrBlank("name_required");
 ```
 
 ### Predicate conditions
@@ -219,9 +228,11 @@ All classes in `io.github.jframe.datasource.search.fields` are `final`.
 
 `TextField`, `EnumField`, `NumericField`, `UuidField` and `DecimalField` support inverse (`!` prefix): not equal or null.
 
+> **Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
+
 > **Fuzzy escaping (since 1.7.0):** `%`, `_`, and `\` in user-supplied terms are escaped before the `LIKE` predicate, so they match literally. Lowercasing uses `Locale.ROOT`.
 
-> **Strict since 1.7.0:** Field types throw `InvalidFieldValueException` for unparseable values. `toSearchCriteria()` catches these and re-throws as `InvalidSearchException` (400). Unknown field names are also rejected. Blank handling differs per type: a blank `NUMERIC` value filters on 0, and blank `UUID` and `DECIMAL` values are rejected.
+> **Strict since 1.7.0:** Field types throw `InvalidFieldValueException` for unparseable values. `toSearchCriteria()` catches these and re-throws as `InvalidSearchException` (400). Unknown field names are also rejected. Blank `NUMERIC`, `UUID` and `DECIMAL` values are rejected.
 
 ### Search metadata base
 
@@ -299,6 +310,19 @@ try (var fields = EcsFields.tagCloseable(REQUEST_ID, reqId)
 ### Available MDC fields
 
 `REQUEST_ID` (`request.id`), `TX_ID` (`transaction.id`), `TX_TYPE`, `TX_REQUEST_METHOD`, `TX_RESPONSE_SIZE`, `CALL_ID`, `TRACE_ID` (`trace.id`), `SPAN_ID` (`span.id`), `USER_NAME` (`user.name`), `HTTP_STATUS` (`http.response.status_code`), and 30+ more.
+
+## Log masking
+
+`HttpHeaderMasker` always masks these headers: `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, `Api-Key`, `X-Auth-Token`, `X-Access-Token`, `Private-Token`, `X-CSRF-Token`, `X-XSRF-Token`, `X-Amz-Security-Token`. Add project-specific headers to `jframe.logging.fields-to-mask`.
+
+`HttpUriMasker` removes user info and replaces sensitive query values, including empty ones, with `***`:
+
+```java
+HttpUriMasker.mask(uri, passwordMasker);           // whole URI
+HttpUriMasker.maskQuery(rawQuery, passwordMasker); // percent-encoded query
+```
+
+Sensitive parameters are the configured fields to mask and well-known names such as `access_token`, `api_key`, `signature` and `x-amz-signature`. URL fragments are not masked.
 
 ## Outbound address guard
 

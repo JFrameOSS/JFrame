@@ -42,7 +42,7 @@ RuntimeException
       │   ├─ ResourceNotFoundException (404)
       │   ├─ UnauthorizedRequestException (401)
       │   ├─ InternalServerErrorException (500)
-      │   └─ RateLimitExceededException (429, + limit/remaining/resetDate)
+      │   └─ RateLimitExceededException (429, + limit/remaining/resetDate, `retryAfterSeconds(now)`)
       ├─ ApiException (+ ApiError interface with errorCode/reason)
       └─ ValidationException (+ ValidationResult with List<ValidationError>)
 ```
@@ -56,6 +56,8 @@ RuntimeException
 - `InvalidSearchErrorResponseResource` — adds searchableFields extension
 - `InvalidPageErrorResponseResource` — adds rejectedParameter and rejectedValue extensions
 - `ExceptionResponseFactory` — functional interface to create responses from exceptions
+
+`ApiStatus.fromStatusCode(int)` returns `Optional<ApiStatus>`; `UNPROCESSABLE_CONTENT` is 422.
 - `ProblemDetails` — utility class for RFC 9457 helpers (type URI building, title from status)
 
 ## ECS Structured Logging
@@ -143,6 +145,10 @@ Type-safe, framework-agnostic search criteria system.
 
 UUID and DECIMAL read `textValue` and accept dotted join paths. DECIMAL: optional sign, digits on both sides of any point.
 
+Blank `NUMERIC`, `UUID` and `DECIMAL` values are rejected (400).
+
+**Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
+
 **Custom filters** (in an `AbstractSearchMetaData` subclass; column is for sorting only):
 
 ```java
@@ -210,6 +216,8 @@ ValidationResult result = validator.validate(order);
 result.throwIfInvalid();
 ```
 
+`whenNullOrBlank(code)` rejects `null` or blank text. Put `whenNull` first in a chain: after a match, later predicates are not called.
+
 ## Password Masking
 
 ```java
@@ -219,6 +227,10 @@ String safe = masker.maskPasswordsIn(jsonOrUri);
 ```
 
 Built-in maskers: `JsonPasswordMasker`, `UriQueryStringPasswordMasker`.
+
+`HttpHeaderMasker` always masks `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, `Api-Key`, `X-Auth-Token`, `X-Access-Token`, `Private-Token`, `X-CSRF-Token`, `X-XSRF-Token`, `X-Amz-Security-Token`. Add project headers to `jframe.logging.fields-to-mask`.
+
+`HttpUriMasker.mask(URI, PasswordMasker)` / `maskQuery(rawQuery, PasswordMasker)`: removes user info and turns sensitive query values (also empty ones) into `***`. Fragments are not masked.
 
 ## Tracing Utilities
 
@@ -349,7 +361,7 @@ All extend `AbstractGenericFilter` (extends `OncePerRequestFilter`). Toggle with
 | Exception | Status | Response Type |
 |-----------|--------|---------------|
 | `HttpException` | Varies | `ErrorResponseResource` |
-| `RateLimitExceededException` | 429 | `RateLimitErrorResponseResource` + X-RateLimit-* headers |
+| `RateLimitExceededException` | 429 | `RateLimitErrorResponseResource` + X-RateLimit-* and `Retry-After` headers |
 | `ValidationException` | 400 | `ValidationErrorResponseResource` |
 | `AuthenticationException` | 401 | `ErrorResponseResource` |
 | `AccessDeniedException` | 403 | `ErrorResponseResource` |
@@ -360,6 +372,8 @@ All extend `AbstractGenericFilter` (extends `OncePerRequestFilter`). Toggle with
 **Fallback** — `JFrameErrorController` replaces Boot's `/error` handling, so errors from filters and `sendError` are Problem Details too. Backs off when the app defines its own `ErrorController`.
 
 **Enrichers** — `ErrorResponseEnricher` beans, ordered by `@Order` (built-ins at `ErrorResponseEnricher.BUILT_IN_ORDER`): ErrorCode, TransactionId, RateLimit, MethodArgumentNotValid, ValidationError (+ Tracing with spring-otlp).
+
+`Retry-After` is whole seconds (rounded up, minimum 1), only with a reset date. `ErrorResponseWriter` sends neither it nor `X-RateLimit-*`.
 
 ## Outbound HTTP Logging
 
@@ -374,7 +388,7 @@ public RestTemplate restTemplate(LoggingClientHttpRequestInterceptor interceptor
 }
 ```
 
-Logs request/response bodies, headers. Tags MDC with `CALL_STATUS` (SUCCESS/TIMEOUT/FAILURE).
+Logs request/response bodies, headers. Tags MDC with `CALL_STATUS` (SUCCESS/TIMEOUT/FAILURE). Sensitive headers and URL secrets are masked.
 
 ## Scheduled Task Support
 
@@ -439,6 +453,8 @@ public class UserSearchMetaData extends AbstractSortSearchMetaData {
     }
 }
 ```
+
+**Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
 
 **Methods:**
 - `toSearchCriteria(List<SearchInput>)` → `List<SearchCriterium>`
@@ -581,6 +597,12 @@ public WebClient webClient(ReactiveHttpFilter reactiveHttpFilter) {
 
 `WebClient`: the span ends when response headers arrive (later body failures not marked). Call's transaction/request ids are not left in the MDC after the response.
 
+The client span is current during a `RestClient`/`RestTemplate` call; for `WebClient` only on the subscribing thread until `subscribe` returns.
+
+`HttpFilter`/`ReactiveHttpFilter` mask URL secrets in request logs and span query attributes (recorded as sent).
+
+With `HttpLogger` on DEBUG, `WebClient` bodies are streamed; the response is logged once the body is read, released, cancelled or failed, never if not subscribed. **Warning:** `jframe.logging.response-length=-1` (default) copies the whole body into memory; set a limit for large bodies.
+
 ## Error Response Enrichment
 
 `TracingResponseEnricher` (Spring) / `TracingEnricher` (Quarkus) — adds `traceId` and `spanId` extension members to Problem Details error responses, records exceptions on current span with HTTP attributes.
@@ -599,7 +621,7 @@ public void slowMethod() { ... }
 
 ## SSL Factory
 
-`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`; timeouts in whole seconds or as `Duration`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only). Ignores JVM and environment proxy settings.
+`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`; timeouts in whole seconds or as `Duration`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only). Zero disables a timeout; negative values are rejected. Ignores JVM and environment proxy settings.
 
 ## Traced HTTP client
 
@@ -626,7 +648,7 @@ All extend `AbstractExceptionMapper<T>` (`@Provider @ApplicationScoped`).
 | `WebApplicationExceptionMapper` | `WebApplicationException` (JAX-RS) | From exception; 5xx → 500 |
 | `ConstraintViolationExceptionMapper` | `ConstraintViolationException` (Bean Validation) | 400 |
 | `ValidationExceptionMapper` | `ValidationException` | 400 |
-| `RateLimitExceptionMapper` | `RateLimitExceededException` | 429 + X-RateLimit-* headers |
+| `RateLimitExceptionMapper` | `RateLimitExceededException` | 429 + X-RateLimit-* and `Retry-After` headers |
 | `ThrowableMapper` | `Throwable` (catch-all) | 500 (generic message) |
 
 **Response format:** RFC 9457 Problem Details (`application/problem+json`) with jFrame extension members.
@@ -652,7 +674,9 @@ All `@Provider @ApplicationScoped`, implement `ContainerRequestFilter` + `Contai
 | Filter | @Priority | Purpose |
 |--------|-----------|---------|
 | `OutboundCorrelationFilter` | 100 | Propagates txId and reqId to outbound headers; trace context uses W3C `traceparent` (opt-in) |
-| `OutboundLoggingFilter` | 300 | Logs outbound HTTP request/response (opt-in) |
+| `OutboundLoggingFilter` | 300 | Logs outbound HTTP request/response, URL secrets masked (opt-in) |
+
+`RequestResponseLogFilter` masks sensitive headers.
 
 Toggle filters with `jframe.logging.filters.{name}.enabled`. RequestResponseLogFilter and RequestDurationFilter output at DEBUG level.
 
@@ -741,6 +765,8 @@ public class UserSearchMetaData extends AbstractPanacheSearchMetaData {
     }
 }
 ```
+
+**Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
 
 **Methods:**
 - `toSearchCriteria(List<SearchInput>)` → `List<SearchCriterium>`
@@ -888,7 +914,7 @@ jframe properties are mapped to Quarkus OTEL properties:
 
 ## Error Enrichment
 
-`TracingEnricher` — adds trace/span IDs to error responses, records exception on span with HTTP attributes (uri, method, status, content-type). Uses W3C `traceparent` header for trace context propagation.
+`TracingEnricher` — adds trace/span IDs to error responses, records exception on span with HTTP attributes (uri, query with secrets masked, method, status, content-type). Uses W3C `traceparent` header for trace context propagation.
 
 ## Security
 

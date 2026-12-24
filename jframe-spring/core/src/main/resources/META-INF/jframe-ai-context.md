@@ -55,7 +55,7 @@ The `RequestResponseLogFilter` and `RequestDurationFilter` short-circuit when DE
 | Exception | Status | Response Type |
 |-----------|--------|---------------|
 | `HttpException` | Varies | `ErrorResponseResource` |
-| `RateLimitExceededException` | 429 | `RateLimitErrorResponseResource` + X-RateLimit-* headers |
+| `RateLimitExceededException` | 429 | `RateLimitErrorResponseResource` + X-RateLimit-* and `Retry-After` headers |
 | `ValidationException` | 400 | `ValidationErrorResponseResource` |
 | `AuthenticationException` | 401 | `ErrorResponseResource` |
 | `AccessDeniedException` | 403 | `ErrorResponseResource` |
@@ -66,6 +66,8 @@ The `RequestResponseLogFilter` and `RequestDurationFilter` short-circuit when DE
 **Fallback** — `JFrameErrorController` replaces Boot's `/error` handling, so errors from filters and `sendError` are Problem Details too. Backs off when the app defines its own `ErrorController`.
 
 **Enrichers** — `ErrorResponseEnricher` beans, ordered by `@Order` (built-ins at `ErrorResponseEnricher.BUILT_IN_ORDER`): ErrorCode, TransactionId, RateLimit, MethodArgumentNotValid, ValidationError (+ Tracing with spring-otlp).
+
+`Retry-After` is whole seconds (rounded up, minimum 1), only with a reset date. `ErrorResponseWriter` sends neither it nor `X-RateLimit-*`.
 
 ## Outbound HTTP Logging
 
@@ -80,7 +82,7 @@ public RestTemplate restTemplate(LoggingClientHttpRequestInterceptor interceptor
 }
 ```
 
-Logs request/response bodies, headers. Tags MDC with `CALL_STATUS` (SUCCESS/TIMEOUT/FAILURE).
+Logs request/response bodies, headers. Tags MDC with `CALL_STATUS` (SUCCESS/TIMEOUT/FAILURE). Sensitive headers and URL secrets are masked.
 
 ## Scheduled Task Support
 

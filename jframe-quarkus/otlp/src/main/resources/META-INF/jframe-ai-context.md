@@ -80,7 +80,7 @@ jframe properties are mapped to Quarkus OTEL properties:
 
 ## Error Enrichment
 
-`TracingEnricher` — adds trace/span IDs to error responses, records exception on span with HTTP attributes (uri, method, status, content-type). Uses W3C `traceparent` header for trace context propagation.
+`TracingEnricher` — adds trace/span IDs to error responses, records exception on span with HTTP attributes (uri, query with secrets masked, method, status, content-type). Uses W3C `traceparent` header for trace context propagation.
 
 ## Security
 

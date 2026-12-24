@@ -398,6 +398,8 @@ Generates `role != 'DISABLED' OR role IS NULL` instead of `role = 'DISABLED'`.
 
 `UUID` and `DECIMAL` use `textValue`, support the `!` prefix ("not equal or null") and accept dotted join paths. `UUID` needs the full 36 characters. `DECIMAL` is plain notation: optional sign, digits on both sides of any decimal point, no exponent.
 
+> **Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
+
 ### Custom filters
 
 `addField(field, column, filter, sortable)` registers a field with its own `SearchFilter` (`SearchType.CUSTOM`). The column is used for sorting only.

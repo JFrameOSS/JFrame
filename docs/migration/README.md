@@ -7,7 +7,7 @@ Every breaking or behaviour-changing release has a guide. Read the guides for ea
 | Guide | What changed |
 |-------|--------------|
 | [Platform Upgrade](./2.0.0-platform-upgrade.md) | Spring Boot 4.2 minimum; `X-Forwarded-Prefix` ignored by default; `server.forward-headers-strategy` deprecated; Tomcat relative redirects; WebFlux multipart limits; Swagger 3.0 artifact names and Jackson 3; new telemetry attributes and metric names; Quarkus modules compile against JAX-RS 3.1 |
-| [Lighter Dependencies](./2.0.0-lighter-dependencies.md) | `Response.Status` replaced by `ApiStatus`; validation takes `Predicate` instead of Hamcrest matchers; Hamcrest, JAX-RS and WebFlux are no longer transitive; `WebClient` support moved to `ReactiveHttpFilter` and `ReactiveHttpLogger`; request and transaction IDs no longer left in the MDC after a `WebClient` response |
+| [Lighter Dependencies](./2.0.0-lighter-dependencies.md) | `Response.Status` replaced by `ApiStatus`; validation takes `Predicate` instead of Hamcrest matchers; Hamcrest, JAX-RS and WebFlux are no longer transitive; `WebClient` support moved to `ReactiveHttpFilter` and `ReactiveHttpLogger`; request and transaction IDs no longer left in the MDC after a `WebClient` response; `SpanManager`, `TracingResponseEnricher` and `DefaultRequestResponseLogger` constructors take a `PasswordMasker`; blank `NUMERIC` search values rejected with 400; 422 `title` and Quarkus `errorCode` changed; credential headers masked in logs |
 
 ## 1.9.0
 

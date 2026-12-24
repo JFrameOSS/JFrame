@@ -70,6 +70,12 @@ public WebClient webClient(ReactiveHttpFilter reactiveHttpFilter) {
 
 `WebClient`: the span ends when response headers arrive (later body failures not marked). Call's transaction/request ids are not left in the MDC after the response.
 
+The client span is current during a `RestClient`/`RestTemplate` call; for `WebClient` only on the subscribing thread until `subscribe` returns.
+
+`HttpFilter`/`ReactiveHttpFilter` mask URL secrets in request logs and span query attributes (recorded as sent).
+
+With `HttpLogger` on DEBUG, `WebClient` bodies are streamed; the response is logged once the body is read, released, cancelled or failed, never if not subscribed. **Warning:** `jframe.logging.response-length=-1` (default) copies the whole body into memory; set a limit for large bodies.
+
 ## Error Response Enrichment
 
 `TracingResponseEnricher` — adds trace/span IDs to error responses, records exceptions on current span with HTTP attributes.
@@ -88,7 +94,7 @@ public void slowMethod() { ... }
 
 ## SSL Factory
 
-`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`; timeouts in whole seconds or as `Duration`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only). Ignores JVM and environment proxy settings.
+`HttpClientSSLFactory.createRequestFactory(TlsOptions options, connectTimeout, readTimeout)` — creates `HttpComponentsClientHttpRequestFactory`; timeouts in whole seconds or as `Duration`. `TlsOptions`: `defaultTrustStore()` (JVM cacerts, verified), `customTrustStore(path, password)`, `sslBundle(bundle)`, `trustAll()` (dev only). Zero disables a timeout; negative values are rejected. Ignores JVM and environment proxy settings.
 
 ## Traced HTTP client
 

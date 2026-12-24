@@ -12,7 +12,7 @@ All extend `AbstractExceptionMapper<T>` (`@Provider @ApplicationScoped`).
 | `WebApplicationExceptionMapper` | `WebApplicationException` (JAX-RS) | From exception; 5xx → 500 |
 | `ConstraintViolationExceptionMapper` | `ConstraintViolationException` (Bean Validation) | 400 |
 | `ValidationExceptionMapper` | `ValidationException` | 400 |
-| `RateLimitExceptionMapper` | `RateLimitExceededException` | 429 + X-RateLimit-* headers |
+| `RateLimitExceptionMapper` | `RateLimitExceededException` | 429 + X-RateLimit-* and `Retry-After` headers |
 | `ThrowableMapper` | `Throwable` (catch-all) | 500 (generic message) |
 
 **Response format:** RFC 9457 Problem Details (`application/problem+json`) with jFrame extension members.
@@ -37,7 +37,9 @@ All `@Provider @ApplicationScoped`, implement `ContainerRequestFilter` + `Contai
 | Filter | @Priority | Purpose |
 |--------|-----------|---------|
 | `OutboundCorrelationFilter` | 100 | Propagates txId and reqId to outbound headers; trace context uses W3C `traceparent` (opt-in) |
-| `OutboundLoggingFilter` | 300 | Logs outbound HTTP request/response (opt-in) |
+| `OutboundLoggingFilter` | 300 | Logs outbound HTTP request/response, URL secrets masked (opt-in) |
+
+`RequestResponseLogFilter` masks sensitive headers.
 
 Toggle filters with `jframe.logging.filters.{name}.enabled`. RequestResponseLogFilter and RequestDurationFilter output at DEBUG level; enable DEBUG logging to see output.
 

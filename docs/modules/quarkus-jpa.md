@@ -302,6 +302,8 @@ Generates `role != 'DISABLED' OR role IS NULL` instead of `role = 'DISABLED'`.
 
 Same types as Spring — see [Search types reference](./spring-jpa.md#search-types-reference), including [Custom filters](./spring-jpa.md#custom-filters) and [Skipping filters](./spring-jpa.md#skipping-filters).
 
+> **Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
+
 ## Sort adapter
 
 `PanacheSortAdapter` converts `List<SortableColumn>` to Panache `Sort`:

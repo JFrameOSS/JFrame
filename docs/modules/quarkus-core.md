@@ -47,6 +47,8 @@ quarkus.log.category."io.github.jframe.logging.filter.type.RequestResponseLogFil
 quarkus.log.category."io.github.jframe.logging.filter.type.RequestDurationFilter".level=DEBUG
 ```
 
+`RequestResponseLogFilter` [masks sensitive headers](core.md#log-masking).
+
 ### Accessing request context
 
 ```java
@@ -59,7 +61,7 @@ String txId = TransactionId.get();        // UUID string or null
 Propagate correlation IDs to outbound JAX-RS client calls:
 
 - **OutboundCorrelationFilter** — adds `X-Request-Id` and `X-Transaction-Id` headers
-- **OutboundLoggingFilter** — logs outbound request/response details
+- **OutboundLoggingFilter** — logs outbound request/response details; [URL secrets](core.md#log-masking) are masked
 
 Register on your JAX-RS client:
 
@@ -87,7 +89,7 @@ JAX-RS `@Provider` exception mappers convert JFrame exceptions to RFC 9457 Probl
 | `WebApplicationExceptionMapper` | `WebApplicationException` (JAX-RS) | From exception; 5xx → 500 |
 | `ValidationExceptionMapper` | `ValidationException` | 400 |
 | `ConstraintViolationExceptionMapper` | `ConstraintViolationException` (Bean Validation) | 400 |
-| `RateLimitExceptionMapper` | `RateLimitExceededException` | 429 |
+| `RateLimitExceptionMapper` | `RateLimitExceededException` | 429 (with limit and `Retry-After` headers) |
 | `ThrowableMapper` | `Throwable` (catch-all) | 500 |
 
 ### Error response format
@@ -109,6 +111,8 @@ RFC 9457 Problem Details with jFrame extension members:
 
 Content type: `application/problem+json`. Absent extension members are omitted (never `null`). `type` is omitted unless `jframe.exception.type-base-uri` is configured.
 
+`Retry-After` is whole seconds until the reset date, rounded up, at least 1; absent without a reset date.
+
 ### Built-in enrichers
 
 6 enrichers run on every error response (plus `TracingEnricher` from `quarkus-otlp`):
@@ -118,7 +122,7 @@ Content type: `application/problem+json`. Absent extension members are omitted (
 | `ErrorCodeResponseEnricher` | `errorCode`, `detail` (from `ApiError` or HTTP status) |
 | `ConstraintViolationResponseEnricher` | `errors` extension (Bean Validation violations) |
 | `ValidationErrorResponseEnricher` | `errors` extension (field violations from `ValidationException`) |
-| `RateLimitResponseEnricher` | `limit`, `remaining`, `resetDate` extensions (rate limit headers still set) |
+| `RateLimitResponseEnricher` | `limit`, `remaining`, `resetDate` extensions (rate limit headers and `Retry-After` still set) |
 | `TransactionIdResponseEnricher` | `txId` extension |
 | `TracingEnricher` *(quarkus-otlp)* | `traceId`, `spanId` extensions |
 
