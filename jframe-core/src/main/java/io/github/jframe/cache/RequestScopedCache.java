@@ -8,27 +8,21 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.NonNull;
 
 /**
- * Generic request-scoped cache for entities.
+ * Generic request-scoped cache for entities, avoiding duplicate queries within one HTTP request.
  *
- * <p>Eliminates duplicate database queries within a single HTTP request.
- * The cache is automatically discarded when the request scope ends.
+ * <p>Subclasses must declare the scope themselves: {@code @Component} and {@code @RequestScope} on Spring,
+ * {@code @RequestScoped} on Quarkus.
  *
- * <p>Usage: Extend this class with {@code @Component} and {@code @RequestScope}
- * and specify the entity type and identifier type.
+ * <pre>{@code
+ * @RequestScoped
+ * public class ChannelCache extends RequestScopedCache<Long, Channel> {
  *
- * <pre>
- * {@code
- * @Component
- *
- * @RequestScope
- *               public class ChannelCache extends RequestScopedCache<Long, Entity> {
- * @Override
- *           protected Long getId(Entity entity) {
- *           return entity.getId();
- *           }
- *           }
- *           }
- * </pre>
+ *     @Override
+ *     protected Long getId(final Channel channel) {
+ *         return channel.getId();
+ *     }
+ * }
+ * }</pre>
  *
  * @param <K> the type of the entity identifier (e.g. {@link Long}, {@link UUID})
  * @param <V> the type of the cached entity (e.g. Channel, User)
@@ -51,14 +45,7 @@ public abstract class RequestScopedCache<K, V> {
      * @param entity the entity to cache (ignored if {@code null} or its id is {@code null})
      */
     public void put(final V entity) {
-        if (entity == null) {
-            return;
-        }
-
-        final K id = getId(entity);
-        if (id != null) {
-            cache.put(id, entity);
-        }
+        store(entity);
     }
 
     /**
@@ -135,6 +122,8 @@ public abstract class RequestScopedCache<K, V> {
      * @return map of identifier to entity for all found entities
      */
     public Map<K, V> getAllOrLoad(final Collection<K> ids, @NonNull final Function<Collection<K>, Collection<V>> batchLoader) {
+        Objects.requireNonNull(batchLoader, "batchLoader");
+
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -213,14 +202,18 @@ public abstract class RequestScopedCache<K, V> {
     }
 
     private void cacheAndAddToResult(final V entity, final Map<K, V> result) {
-        if (entity == null) {
-            return;
-        }
-
-        final K id = getId(entity);
+        final K id = store(entity);
         if (id != null) {
-            cache.put(id, entity);
             result.put(id, entity);
         }
+    }
+
+    /** Returns the id under which the entity is cached, or {@code null} if it was ignored. */
+    private K store(final V entity) {
+        final K id = entity == null ? null : getId(entity);
+        if (id != null) {
+            cache.put(id, entity);
+        }
+        return id;
     }
 }

@@ -33,7 +33,10 @@ abstract class HttpTestSupport {
                     HttpResource.class,
                     HttpResource.Account.class,
                     ContextProbe.class,
-                    AbortFilter.class
+                    AbortFilter.class,
+                    AccountCache.class,
+                    AccountWriter.class,
+                    CacheResource.class
                 )
             )
             .addBootstrapCustomizer(bootstrap -> bootstrap.setExistingModel(QuarkusTestModel.load()))

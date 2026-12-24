@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Unit tests for {@link RequestScopedCache}.
@@ -39,6 +40,22 @@ class RequestScopedCacheTest extends UnitTest {
     @BeforeEach
     public void setUp() {
         cache = new TestEntityCache();
+    }
+
+    private static TestEntity aTestEntity() {
+        return new TestEntity(1L, "Test");
+    }
+
+    private static TestEntity aTestEntityWithNullId() {
+        return new TestEntity(null, "Test");
+    }
+
+    private static List<TestEntity> aTestEntityList() {
+        return List.of(
+            new TestEntity(1L, "First"),
+            new TestEntity(2L, "Second"),
+            new TestEntity(3L, "Third")
+        );
     }
 
     @Nested
@@ -354,6 +371,22 @@ class RequestScopedCacheTest extends UnitTest {
             // Then: Only found entities are in result
             assertThat(result.size(), is(2));
             assertThat(result.containsKey(3L), is(false));
+        }
+
+        @Test
+        @DisplayName("Should reject a null batch loader even when all entities are cached")
+        void shouldRejectNullBatchLoader() {
+            // Given: A cached entity, so the loader would not be needed
+            cache.put(aTestEntity());
+
+            // When: Requesting it without a batch loader
+            final NullPointerException exception = assertThrows(
+                NullPointerException.class,
+                () -> cache.getAllOrLoad(Set.of(1L), null)
+            );
+
+            // Then: The missing argument is named
+            assertThat(exception.getMessage(), is("batchLoader"));
         }
     }
 
