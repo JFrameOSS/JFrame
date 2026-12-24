@@ -79,7 +79,7 @@ public class OutboundLoggingFilter implements ClientRequestFilter, ClientRespons
         if (!filterConfig.outboundLogging().enabled()) {
             return;
         }
-        if (isLoggingConfiguredAsEnabled() && Boolean.TRUE.equals(requestContext.getProperty(PROPERTY_KEY))) {
+        if (Boolean.TRUE.equals(requestContext.getProperty(PROPERTY_KEY))) {
             log.debug(
                 "[EXTERNAL] Incoming response is: {} {}",
                 responseContext.getStatus(),
@@ -104,13 +104,7 @@ public class OutboundLoggingFilter implements ClientRequestFilter, ClientRespons
     }
 
     private boolean isLoggingEnabled(final URI uri) {
-        final boolean disabled = loggingConfig.disabled();
-        final boolean excluded = isExcludedPath(uri.getPath());
-        return !disabled && !excluded;
-    }
-
-    private boolean isLoggingConfiguredAsEnabled() {
-        return !loggingConfig.disabled() && loggingConfig.excludePaths() != null;
+        return !loggingConfig.disabled() && !isExcludedPath(uri.getPath());
     }
 
     private boolean isExcludedPath(final String path) {

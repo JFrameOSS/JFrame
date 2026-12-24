@@ -11,6 +11,7 @@ import io.quarkus.deployment.builditem.FeatureBuildItem;
 import java.lang.reflect.Modifier;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.AnnotationTransformation;
@@ -81,22 +82,12 @@ public class OtlpProcessor {
      */
     @BuildStep
     AnnotationsTransformerBuildItem autoTraceTransformer(final CombinedIndexBuildItem index) {
-        final Set<DotName> eligibleClasses = index.getIndex()
-            .getAnnotations(APPLICATION_SCOPED)
-            .stream()
+        final Set<DotName> eligibleClasses = Stream.of(APPLICATION_SCOPED, VAADIN_ROUTE)
+            .flatMap(annotation -> index.getIndex().getAnnotations(annotation).stream())
             .filter(ai -> ai.target().kind() == AnnotationTarget.Kind.CLASS)
             .map(ai -> ai.target().asClass().name())
             .filter(name -> isApplicationClass(name.toString()))
             .collect(Collectors.toSet());
-
-        // Also include Vaadin @Route classes if present
-        index.getIndex()
-            .getAnnotations(VAADIN_ROUTE)
-            .stream()
-            .filter(ai -> ai.target().kind() == AnnotationTarget.Kind.CLASS)
-            .map(ai -> ai.target().asClass().name())
-            .filter(name -> isApplicationClass(name.toString()))
-            .forEach(eligibleClasses::add);
 
         return new AnnotationsTransformerBuildItem(
             AnnotationTransformation.forMethods()
@@ -106,12 +97,7 @@ public class OtlpProcessor {
     }
 
     private static boolean isApplicationClass(final String className) {
-        for (final String prefix : EXCLUDED_PREFIXES) {
-            if (className.startsWith(prefix)) {
-                return false;
-            }
-        }
-        return true;
+        return EXCLUDED_PREFIXES.stream().noneMatch(className::startsWith);
     }
 
     private static boolean shouldTraceMethod(final MethodInfo method, final Set<DotName> eligibleClasses) {

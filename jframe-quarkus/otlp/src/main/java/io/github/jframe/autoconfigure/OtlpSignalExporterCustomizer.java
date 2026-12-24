@@ -10,22 +10,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 /**
- * Wires the {@code jframe.otlp.{traces,metrics,logs}.enabled} toggles to the OTel SDK so that
- * disabling a signal actually stops it from being exported.
+ * Applies the runtime {@code jframe.otlp.{traces,metrics,logs}.enabled} toggles to the OTel SDK.
  *
- * <p>When a signal is disabled, this customizer adds {@code otel.{signal}.exporter=none} to the
- * properties seen by the autoconfigured SDK. Because {@link AutoConfiguredOpenTelemetrySdkBuilder}
- * merges additional property suppliers in order — last-added wins — this value overwrites the
- * Quarkus-contributed {@code otel.{signal}.exporter=cdi} that originates from
- * {@code quarkus.otel.{signal}.exporter=cdi} in {@code microprofile-config.properties}.
- *
- * <p>When a signal is enabled, no entry is added and the Quarkus default ({@code cdi}) is
- * preserved intact — preserving the CDI exporter bridge that Quarkus uses to wire its native
- * OTLP pipeline.
- *
- * <p>This is the correct mechanism to use instead of the build-time properties
- * {@code quarkus.otel.{signal}.enabled}, which are baked at build time and cannot be driven
- * by a runtime {@code jframe.otlp.*} property.
+ * <p>Disabled signals get {@code otel.{signal}.exporter=none}, overriding Quarkus' {@code cdi} because the last
+ * property supplier wins. The {@code quarkus.otel.*.enabled} properties are build-time only.
  */
 @Slf4j
 @ApplicationScoped

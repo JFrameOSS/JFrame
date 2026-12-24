@@ -9,9 +9,6 @@ import io.github.jframe.exception.enricher.ErrorResponseEnricher;
 import io.github.jframe.exception.factory.ErrorResponseEntityBuilder;
 import io.github.jframe.exception.mapper.AbstractExceptionMapper;
 import io.github.jframe.exception.mapper.HttpExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidPageExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidSearchExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidSortExceptionMapper;
 import io.github.jframe.exception.mapper.RateLimitExceededExceptionMapper;
 import io.github.jframe.exception.mapper.ThrowableMapper;
 import io.github.jframe.exception.mapper.ValidationExceptionMapper;
@@ -207,17 +204,17 @@ class ExceptionHandlingContractTest {
     void shouldRenderInvalidSortSearchPageWithRejectedInput() {
         // Given / When: Invalid sort, search and page inputs
         final Map<String, Object> sort = body(
-            map(new InvalidSortExceptionMapper(), new InvalidSortException("password", List.of("name", "createdAt")), "/test/invalid-sort")
+            map(new HttpExceptionMapper(), new InvalidSortException("password", List.of("name", "createdAt")), "/test/invalid-sort")
         );
         final Map<String, Object> search = body(
             map(
-                new InvalidSearchExceptionMapper(),
+                new HttpExceptionMapper(),
                 new InvalidSearchException("age", "abc", List.of("name", "age")),
                 "/test/invalid-search"
             )
         );
         final Map<String, Object> page = body(
-            map(new InvalidPageExceptionMapper(), new InvalidPageException("size", -1), "/test/invalid-page")
+            map(new HttpExceptionMapper(), new InvalidPageException("size", -1), "/test/invalid-page")
         );
 
         // Then: Error codes and rejected input are top-level

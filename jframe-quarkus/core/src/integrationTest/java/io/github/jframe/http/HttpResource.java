@@ -1,5 +1,8 @@
 package io.github.jframe.http;
 
+import io.github.jframe.exception.page.InvalidPageException;
+import io.github.jframe.exception.search.InvalidSearchException;
+import io.github.jframe.exception.sort.InvalidSortException;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -8,6 +11,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
@@ -85,6 +89,24 @@ public class HttpResource {
     @Path("/error")
     public String error() {
         throw new NotFoundException("missing");
+    }
+
+    @GET
+    @Path("/invalid-page")
+    public String invalidPage() {
+        throw new InvalidPageException("pageNumber", -1);
+    }
+
+    @GET
+    @Path("/invalid-sort")
+    public String invalidSort() {
+        throw new InvalidSortException("password", List.of("name"));
+    }
+
+    @GET
+    @Path("/invalid-search")
+    public String invalidSearch() {
+        throw new InvalidSearchException("age", "abc", List.of("age"));
     }
 
     @POST

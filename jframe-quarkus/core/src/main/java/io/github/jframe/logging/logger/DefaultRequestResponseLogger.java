@@ -10,6 +10,7 @@ import io.github.jframe.logging.wrapper.CachingResponseContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.function.Supplier;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.UriInfo;
@@ -62,8 +63,7 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
     public void logRequest(final CachingRequestContext request) {
         final String method = request.getMethod();
         final String requestUri = extractPath(request.getUriInfo());
-        final MediaType mediaType = request.getMediaType();
-        final String contentType = mediaTypeToString(mediaType);
+        final String contentType = mediaTypeToString(request.getMediaType());
         final int contentLength = request.getLength();
 
         try {
@@ -75,13 +75,7 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
             EcsFields.tag(TX_REQUEST_SIZE, contentLength);
             EcsFields.tag(TX_REQUEST_HEADERS, requestHeaders);
 
-            final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(contentType);
-
-            String requestBody = "";
-            if (contentTypeCanBeLogged) {
-                requestBody = bodyLogger.getRequestBody(request);
-            }
-            addBodyTag(contentTypeCanBeLogged, TX_REQUEST_BODY, requestBody);
+            final String requestBody = tagBody(contentType, TX_REQUEST_BODY, () -> bodyLogger.getRequestBody(request));
 
             log.debug(
                 "Invoked '{} {}' with content type '{}' and size of '{}' bytes.",
@@ -122,15 +116,8 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
             final String responseHeaders = headersLogger.getResponseHeaders(response);
             EcsFields.tag(TX_RESPONSE_HEADERS, responseHeaders);
 
-            final MediaType mediaType = response.getMediaType();
-            final String contentType = mediaTypeToString(mediaType);
-            final boolean contentTypeCanBeLogged = contentTypeCanBeLogged(contentType);
-
-            String responseBody = "";
-            if (contentTypeCanBeLogged) {
-                responseBody = bodyLogger.getResponseBody(response);
-            }
-            addBodyTag(contentTypeCanBeLogged, TX_RESPONSE_BODY, responseBody);
+            final String contentType = mediaTypeToString(response.getMediaType());
+            final String responseBody = tagBody(contentType, TX_RESPONSE_BODY, () -> bodyLogger.getResponseBody(response));
 
             final String requestUri = extractPath(request.getUriInfo());
             log.debug(
@@ -160,20 +147,13 @@ public class DefaultRequestResponseLogger implements RequestResponseLogger {
         return mediaType != null ? mediaType.toString() : null;
     }
 
-    private boolean contentTypeCanBeLogged(final String contentType) {
+    /** Tags the body, or a placeholder for unloggable content types; returns the body or an empty string. */
+    private String tagBody(final String contentType, final EcsFieldNames tag, final Supplier<String> bodySupplier) {
         final boolean allowed = mediaTypeVoter.matches(contentType);
         final boolean excluded = bodyExcludedMediaTypeVoter.matches(contentType);
-        return allowed && !excluded;
-    }
-
-    private static void addBodyTag(
-        final boolean contentTypeCanBeLogged,
-        final EcsFieldNames tag,
-        final String body) {
-        if (contentTypeCanBeLogged) {
-            EcsFields.tag(tag, body);
-        } else {
-            EcsFields.tag(tag, "invalid mime type for logging");
-        }
+        final boolean loggable = allowed && !excluded;
+        final String body = loggable ? bodySupplier.get() : "";
+        EcsFields.tag(tag, loggable ? body : "invalid mime type for logging");
+        return body;
     }
 }

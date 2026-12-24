@@ -7,9 +7,6 @@ import io.github.jframe.exception.enricher.TransactionIdResponseEnricher;
 import io.github.jframe.exception.enricher.ValidationErrorResponseEnricher;
 import io.github.jframe.exception.factory.ErrorResponseEntityBuilder;
 import io.github.jframe.exception.mapper.HttpExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidPageExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidSearchExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidSortExceptionMapper;
 import io.github.jframe.exception.mapper.RateLimitExceededExceptionMapper;
 import io.github.jframe.exception.mapper.ThrowableMapper;
 import io.github.jframe.exception.mapper.ValidationExceptionMapper;
@@ -35,9 +32,6 @@ class ErrorHandlingSwitchTest extends UnitTest {
         HttpExceptionMapper.class,
         RateLimitExceededExceptionMapper.class,
         ValidationExceptionMapper.class,
-        InvalidSortExceptionMapper.class,
-        InvalidSearchExceptionMapper.class,
-        InvalidPageExceptionMapper.class,
         ThrowableMapper.class,
         ErrorResponseEntityBuilder.class,
         ErrorCodeResponseEnricher.class,
