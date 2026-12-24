@@ -31,7 +31,7 @@ class JFrameErrorCodeTest extends UnitTest {
     @DisplayName("Should define status-derived codes with HTTP reason phrase as reason")
     void shouldDefineStatusDerivedCodeWithReasonPhrase(final String name, final int status) {
         // Given: The HTTP status jFrame maps framework/security errors to
-        final ApiStatus httpStatus = ApiStatus.fromStatusCode(status);
+        final ApiStatus httpStatus = ApiStatus.fromStatusCode(status).orElseThrow();
 
         // When: Looking up the constant by name
         final JFrameErrorCode code = JFrameErrorCode.valueOf(name);

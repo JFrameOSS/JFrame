@@ -1,6 +1,7 @@
 package io.github.jframe.exception;
 
 import java.util.Arrays;
+import java.util.Optional;
 
 /** Framework-agnostic HTTP status of an {@link ApiError}. */
 public enum ApiStatus {
@@ -37,6 +38,7 @@ public enum ApiStatus {
     UNSUPPORTED_MEDIA_TYPE(415, "Unsupported Media Type"),
     REQUESTED_RANGE_NOT_SATISFIABLE(416, "Requested Range Not Satisfiable"),
     EXPECTATION_FAILED(417, "Expectation Failed"),
+    UNPROCESSABLE_CONTENT(422, "Unprocessable Content"),
     PRECONDITION_REQUIRED(428, "Precondition Required"),
     TOO_MANY_REQUESTS(429, "Too Many Requests"),
     REQUEST_HEADER_FIELDS_TOO_LARGE(431, "Request Header Fields Too Large"),
@@ -61,13 +63,12 @@ public enum ApiStatus {
      * Returns the status for the numeric code.
      *
      * @param statusCode the HTTP status code
-     * @return the matching status, or {@code null} when unknown
+     * @return the matching status, or empty when unknown
      */
-    public static ApiStatus fromStatusCode(final int statusCode) {
+    public static Optional<ApiStatus> fromStatusCode(final int statusCode) {
         return Arrays.stream(values())
             .filter(status -> status.statusCode == statusCode)
-            .findFirst()
-            .orElse(null);
+            .findFirst();
     }
 
     /** Returns the numeric HTTP status code. */

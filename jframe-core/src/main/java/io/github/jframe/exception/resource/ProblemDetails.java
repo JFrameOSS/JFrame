@@ -30,8 +30,7 @@ public final class ProblemDetails {
 
     /** Returns the HTTP reason phrase for the status, used as {@code title}. */
     public static String title(final int status) {
-        final ApiStatus known = ApiStatus.fromStatusCode(status);
-        return known == null ? familyLabel(status) : known.getReasonPhrase();
+        return ApiStatus.fromStatusCode(status).map(ApiStatus::getReasonPhrase).orElseGet(() -> familyLabel(status));
     }
 
     /**

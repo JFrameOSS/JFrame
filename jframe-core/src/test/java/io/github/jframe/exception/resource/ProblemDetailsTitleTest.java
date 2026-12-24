@@ -19,6 +19,7 @@ class ProblemDetailsTitleTest extends UnitTest {
             "199, Informational",
             "299, Success",
             "399, Redirection",
+            "422, Unprocessable Content",
             "499, Client Error",
             "599, Server Error",
             "999, Unknown Status"
