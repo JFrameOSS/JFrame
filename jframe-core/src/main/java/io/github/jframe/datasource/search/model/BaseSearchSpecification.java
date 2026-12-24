@@ -37,14 +37,9 @@ import org.jspecify.annotations.NonNull;
 import static io.github.jframe.util.constants.Constants.Characters.PERCENTAGE;
 
 /**
- * Framework-agnostic base class for building JPA search predicates from a list of {@link SearchCriterium}.
+ * Builds JPA predicates from {@link SearchCriterium}s; extended by the Spring and Quarkus adapters.
  *
- * <p>This class implements the predicate-building logic without any Spring or Quarkus dependencies,
- * making it reusable across framework-specific subclasses. Framework-specific subclasses (e.g.,
- * {@code JpaSearchSpecification} in {@code jframe-spring-jpa} and {@code PanacheSearchSpecification} in {@code jframe-quarkus-jpa}) extend
- * this class and implement the relevant framework's specification contract.
- *
- * @param <T> the entity type for which this specification can be applied
+ * @param <T> the entity type
  */
 @RequiredArgsConstructor
 @SuppressWarnings(
@@ -66,14 +61,7 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
     /**
      * {@inheritDoc}
      *
-     * <p>Returns {@code cb.conjunction()} (a tautology predicate) when no criteria are present,
-     * ensuring that callers always receive a non-{@code null} predicate.
-     *
-     * @param root    must not be {@literal null}.
-     * @param query   can be {@literal null} to allow overrides that accept {@link jakarta.persistence.criteria.CriteriaDelete} which is an
-     *                {@link jakarta.persistence.criteria.AbstractQuery} but no {@link CriteriaQuery}.
-     * @param builder must not be {@literal null}.
-     * @return a {@link Predicate} that can be used to filter the results of a query based on the provided search criteria.
+     * <p>Returns {@code cb.conjunction()} without criteria, so never {@code null}.
      */
     @Override
     public Predicate toPredicate(@NonNull final Root<T> root,
@@ -149,20 +137,16 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
             case NUMERIC_RANGE -> addNumericRangeCriteria(root, cb, predicates, (NumericRangeField) crit);
             case MULTI_COLUMN_FUZZY -> {
                 final MultiColumnFuzzyField f = (MultiColumnFuzzyField) crit;
-                final List<String> terms = f.getSearchTerms();
-                final List<String> columns = f.getColumnNames();
-
-                final List<Predicate> termPredicates = new ArrayList<>();
-                for (final String term : terms) {
-                    final List<Predicate> columnPredicates = new ArrayList<>();
-                    for (final String colName : columns) {
-                        final Path<String> colPath = getColumnPath(root, colName);
-                        columnPredicates.add(likeIgnoreCase(cb, colPath, term));
-                    }
-                    termPredicates.add(cb.or(columnPredicates.toArray(Predicate[]::new)));
-                }
-
-                predicates.add(cb.and(termPredicates.toArray(Predicate[]::new)));
+                final Predicate[] terms = f.getSearchTerms().stream()
+                    .map(
+                        term -> cb.or(
+                            f.getColumnNames().stream()
+                                .map(column -> likeIgnoreCase(cb, getColumnPath(root, column), term))
+                                .toArray(Predicate[]::new)
+                        )
+                    )
+                    .toArray(Predicate[]::new);
+                predicates.add(cb.and(terms));
             }
             case UUID -> addEqualCriteria(root, cb, predicates, crit, ((UuidField) crit).getValue());
             case DECIMAL -> addEqualCriteria(root, cb, predicates, crit, ((DecimalField) crit).getValue());
@@ -199,9 +183,8 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
                 joined = joined.join(columnNameParts[i], JoinType.LEFT);
             }
             return joined.get(columnNameParts[columnNameParts.length - 1]);
-        } else {
-            return root.get(columnName);
         }
+        return root.get(columnName);
     }
 
     private void addEqualCriteria(final Root<T> root, final CriteriaBuilder cb, final List<Predicate> predicates,
@@ -214,23 +197,21 @@ public class BaseSearchSpecification<T> implements SearchSpecification<T> {
     private void addNumericRangeCriteria(final Root<T> root, final CriteriaBuilder cb, final List<Predicate> predicates,
         final NumericRangeField f) {
         final Path<Integer> columnPath = getColumnPath(root, f.getColumnName());
-        if (f.getFromValue() != null) {
-            predicates.add(cb.greaterThanOrEqualTo(columnPath, f.getFromValue()));
-        }
-        if (f.getToValue() != null) {
-            predicates.add(cb.lessThanOrEqualTo(columnPath, f.getToValue()));
-        }
+        addRangeCriteria(cb, predicates, columnPath, f.getFromValue(), f.getToValue());
     }
 
     private void addDateCriteria(final Root<T> root, final CriteriaBuilder cb, final List<Predicate> predicates, final DateField date) {
         final Path<LocalDateTime> columnPath = getColumnPath(root, date.getColumnName());
-        if (date.getFromDate() != null) {
-            final Predicate predicate = cb.greaterThanOrEqualTo(columnPath, date.getFromDate());
-            predicates.add(predicate);
+        addRangeCriteria(cb, predicates, columnPath, date.getFromDate(), date.getToDate());
+    }
+
+    private static <Y extends Comparable<? super Y>> void addRangeCriteria(final CriteriaBuilder cb, final List<Predicate> predicates,
+        final Path<Y> path, final Y from, final Y to) {
+        if (from != null) {
+            predicates.add(cb.greaterThanOrEqualTo(path, from));
         }
-        if (date.getToDate() != null) {
-            final Predicate predicate = cb.lessThanOrEqualTo(columnPath, date.getToDate());
-            predicates.add(predicate);
+        if (to != null) {
+            predicates.add(cb.lessThanOrEqualTo(path, to));
         }
     }
 }

@@ -2,12 +2,7 @@ package io.github.jframe.logging.util;
 
 import io.github.jframe.logging.masker.type.PasswordMasker;
 
-/**
- * Utility class for HTTP body operations.
- *
- * <p>Provides common functionality for processing HTTP request and response bodies,
- * including compression, truncation, and password masking for logging purposes.
- */
+/** Truncates and masks HTTP bodies for logging. */
 public final class HttpBodyUtil {
 
     private HttpBodyUtil() {
@@ -15,14 +10,11 @@ public final class HttpBodyUtil {
     }
 
     /**
-     * Compresses (truncates) a body content string for logging purposes.
+     * Truncates content, appending its original length and hash.
      *
-     * <p>If the body content exceeds the specified maximum length, it will be truncated
-     * and a summary will be appended indicating the original length and a hash of the content.
-     *
-     * @param bodyContent the body content to compress
-     * @param maxLength   the maximum length allowed. Use -1 for unlimited length.
-     * @return the compressed body content, or the original content if within limits
+     * @param bodyContent the content, may be {@code null}
+     * @param maxLength   the maximum length, or -1 for unlimited
+     * @return the content, truncated when too long
      */
     public static String compressBody(final String bodyContent, final int maxLength) {
         if (bodyContent == null || maxLength == -1 || bodyContent.length() <= maxLength) {
@@ -35,22 +27,18 @@ public final class HttpBodyUtil {
     }
 
     /**
-     * Compresses and masks passwords in a body content string for secure logging.
+     * Truncates as {@link #compressBody}, then masks.
      *
-     * <p>This method first compresses (truncates) the body content if it exceeds the maximum length,
-     * then masks any sensitive fields (like passwords) to prevent them from appearing in logs.
-     *
-     * @param bodyContent    the body content to compress and mask
-     * @param maxLength      the maximum length allowed. Use -1 for unlimited length.
-     * @param passwordMasker the password masker to use for masking sensitive fields
-     * @return the compressed and masked body content
+     * @param bodyContent    the content, may be {@code null}
+     * @param maxLength      the maximum length, or -1 for unlimited
+     * @param passwordMasker the masker, may be {@code null}
+     * @return the loggable content
      */
     public static String compressAndMaskBody(final String bodyContent, final int maxLength, final PasswordMasker passwordMasker) {
         if (bodyContent == null) {
             return null;
         }
 
-        // First compress, then mask (masking after compression is more efficient)
         final String compressed = compressBody(bodyContent, maxLength);
         return passwordMasker != null ? passwordMasker.maskPasswordsIn(compressed) : compressed;
     }

@@ -52,7 +52,7 @@ import static java.util.Objects.nonNull;
  * <p>Maps frontend field names to database columns and defines search/sort behaviour.
  * Extend this class and register fields using the {@code addField} methods.
  *
- * <p>Thread-safe: uses concurrent collections.
+ * <p>Register fields during construction only; instances are then safe to share between threads.
  *
  * @see SearchType
  * @see SearchCriterium
@@ -77,6 +77,7 @@ public abstract class AbstractSearchMetaData {
     private final Map<String, List<String>> columnNames = new ConcurrentHashMap<>();
     private final List<String> sortableFields = new ArrayList<>();
     private final Map<String, Class<?>> enumClasses = new ConcurrentHashMap<>();
+    @Getter(AccessLevel.NONE)
     private final EnumMap<SearchType, SearchCriteriumFactory> factories = new EnumMap<>(SearchType.class);
 
     @Getter(AccessLevel.NONE)
@@ -457,10 +458,7 @@ public abstract class AbstractSearchMetaData {
         final List<String> allowed = getAllowedSortFields();
         for (final SortableColumn col : columns) {
             final String field = col.getName();
-            if (field == null || field.isBlank() || !allowed.contains(field)) {
-                throw new InvalidSortException(field, allowed);
-            }
-            if (normaliseDirection(col.getDirection()) == null) {
+            if (field == null || field.isBlank() || !allowed.contains(field) || normaliseDirection(col.getDirection()) == null) {
                 throw new InvalidSortException(field, allowed);
             }
         }

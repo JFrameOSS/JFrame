@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Strategy how to handle {@code null} values in lists to be converted.
  *
- * @param <T> The factory of the list element that should be returned.
+ * @param <T> The type of the list element that should be returned.
  */
 @FunctionalInterface
 public interface NullListConversionStrategy<T> {

@@ -25,11 +25,6 @@ public class ObjectMappers {
 
     private static final ObjectMapper MAPPER = createObjectMapper();
 
-    /**
-     * Creates a new ObjectMapper instance with the necessary configuration.
-     *
-     * @return a configured ObjectMapper instance
-     */
     private static ObjectMapper createObjectMapper() {
         return JsonMapper.builder()
             .changeDefaultPropertyInclusion(include -> include.withValueInclusion(JsonInclude.Include.ALWAYS))
@@ -58,24 +53,24 @@ public class ObjectMappers {
     }
 
     /**
-     * Serializes an object to pretty-printed JSON.
+     * Deserialises JSON into {@code targetClass}.
      *
-     * @param json        the JSON string to pretty-print
-     * @param targetClass the class of the object to deserialize
-     * @param <T>         the factory of the object
-     * @return the deserialized object
+     * @param json        the JSON
+     * @param targetClass the target class
+     * @param <T>         the target type
+     * @return the deserialised object
      */
     public static <T> T fromJson(final String json, final Class<T> targetClass) {
         return MAPPER.readValue(json, targetClass);
     }
 
     /**
-     * Deserializes a JSON string into an object of the specified factory reference.
+     * Deserialises JSON into the referenced type.
      *
-     * @param json    the JSON string to deserialize
-     * @param typeRef the factory reference representing the target factory
-     * @param <T>     the factory of the object
-     * @return the deserialized object
+     * @param json    the JSON
+     * @param typeRef the target type reference
+     * @param <T>     the target type
+     * @return the deserialised object
      */
     public static <T> T fromJson(final String json, final TypeReference<T> typeRef) {
         return MAPPER.readValue(json, typeRef);

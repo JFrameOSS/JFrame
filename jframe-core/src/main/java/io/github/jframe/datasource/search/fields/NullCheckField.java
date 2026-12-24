@@ -8,8 +8,6 @@ import lombok.Setter;
 
 import java.io.Serial;
 
-import org.apache.commons.lang3.StringUtils;
-
 /**
  * Search criterium for an is-null / is-not-null check on a column.
  */
@@ -32,13 +30,7 @@ public final class NullCheckField extends SearchCriterium {
      */
     public NullCheckField(final String columnName, final String value) {
         super(columnName, SearchType.NULL_CHECK);
-        if (StringUtils.isBlank(value)) {
-            this.value = false;
-        } else if ("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)) {
-            this.value = Boolean.parseBoolean(value);
-        } else {
-            throw new InvalidFieldValueException("Invalid boolean value", value);
-        }
+        this.value = BooleanField.parse(value);
     }
 
     /**

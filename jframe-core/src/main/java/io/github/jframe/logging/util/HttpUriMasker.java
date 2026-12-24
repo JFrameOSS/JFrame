@@ -18,8 +18,6 @@ public final class HttpUriMasker {
 
     private static final String MASKED_VALUE = "***";
 
-    private static final String PARAMETER_SEPARATOR = "&";
-
     private static final String SCHEME_SEPARATOR = "://";
 
     private static final String AUTHORITY_DELIMITERS = "/?#";
@@ -28,7 +26,7 @@ public final class HttpUriMasker {
 
     private static final char FRAGMENT_START = '#';
 
-    private static final char NEXT_PARAMETER = '&';
+    private static final char PARAMETER_SEPARATOR = '&';
 
     private static final String TEXT_DELIMITERS = "<>\"";
 
@@ -72,9 +70,9 @@ public final class HttpUriMasker {
      */
     public static String mask(final URI uri, final PasswordMasker passwordMasker) {
         final String text = USER_INFO.matcher(uri.toString()).replaceFirst("$1");
-        final int fragment = text.indexOf('#');
+        final int fragment = text.indexOf(FRAGMENT_START);
         final int end = fragment < 0 ? text.length() : fragment;
-        final int query = text.indexOf('?') + 1;
+        final int query = text.indexOf(QUERY_START) + 1;
         if (query == 0 || query > end) {
             return text;
         }
@@ -116,9 +114,9 @@ public final class HttpUriMasker {
         if (rawQuery == null) {
             return null;
         }
-        return Arrays.stream(rawQuery.split(PARAMETER_SEPARATOR, -1))
+        return Arrays.stream(rawQuery.split(String.valueOf(PARAMETER_SEPARATOR), -1))
             .map(parameter -> maskParameter(parameter, passwordMasker))
-            .collect(Collectors.joining(PARAMETER_SEPARATOR));
+            .collect(Collectors.joining(String.valueOf(PARAMETER_SEPARATOR)));
     }
 
     private static int findUrlEnd(final String text, final int start) {
@@ -140,7 +138,7 @@ public final class HttpUriMasker {
             final char current = url.charAt(position);
             position++;
             masked.append(current);
-            if (current == QUERY_START || current == NEXT_PARAMETER && inQuery) {
+            if (current == QUERY_START || current == PARAMETER_SEPARATOR && inQuery) {
                 inQuery = true;
                 final int nameEnd = indexOfAny(url, "=&?#", position);
                 if (url.startsWith("=", nameEnd) && isSensitive(decode(url.substring(position, nameEnd)), passwordMasker)) {
@@ -150,7 +148,7 @@ public final class HttpUriMasker {
             } else if (current == FRAGMENT_START) {
                 inQuery = false;
             } else if (url.startsWith(SCHEME_SEPARATOR, position - SCHEME_SEPARATOR.length())) {
-                position = skipUserInfo(url, position, inQuery ? AUTHORITY_DELIMITERS + NEXT_PARAMETER : AUTHORITY_DELIMITERS);
+                position = skipUserInfo(url, position, inQuery ? AUTHORITY_DELIMITERS + PARAMETER_SEPARATOR : AUTHORITY_DELIMITERS);
             }
         }
     }

@@ -9,64 +9,45 @@ import static java.util.Objects.requireNonNull;
  */
 public class MaskedPasswordBuilder {
 
-    /** Constant for the masked password. */
     private static final String MASKED_PASSWORD = "***";
 
-    /** The pattern to search for. */
     private final String pattern;
 
-    /** The length of the search pattern. */
-    private final int patternLength;
-
-    /** The string that contains the {@link MaskedPasswordBuilder#pattern} string. */
     private final String stringToMask;
 
-    /** The index of the current character. */
     @Getter
     private int currentIndex;
 
-    /** The saved index, set by {@link MaskedPasswordBuilder#mark()} method. */
     private int savedCurrentIndex;
 
-    /** The index of the last added character. */
+    /** Start of the input not yet appended to the result. */
     private int lastAddedIndex;
 
-    /** The string builder that contains the masked input string. */
     @SuppressWarnings("PMD.AvoidStringBufferField")
     private final StringBuilder result = new StringBuilder();
 
     /**
-     * The constructor.
+     * Creates a builder that masks {@code pattern} fields.
      *
-     * @param stringToMask The string to mask.
-     * @param pattern      The pattern to mask.
+     * @param stringToMask the string to mask
+     * @param pattern      the field name to mask
      */
     public MaskedPasswordBuilder(final String stringToMask, final String pattern) {
         this.stringToMask = requireNonNull(stringToMask);
-        this.pattern = pattern;
-        this.patternLength = pattern.length();
+        this.pattern = requireNonNull(pattern);
     }
 
-    /**
-     * Returns {@code true} if the string to mask has more characters.
-     *
-     * @return {@code true} if the string to mask has more characters.
-     */
+    /** Returns whether there are more characters. */
     public boolean hasNext() {
         return currentIndex < stringToMask.length();
     }
 
-    /** Advances the cursor to the next character. */
+    /** Advances to the next character. */
     public void next() {
         currentIndex++;
     }
 
-    /**
-     * Returns {@code true} of the current character is one of the {@code choices}.
-     *
-     * @param choices Check whether the current char is one of the choices.
-     * @return {@code true} of the current character is one of the {@code choices}.
-     */
+    /** Returns whether the current character is one of {@code choices}. */
     public boolean currentCharIsOneOf(final char... choices) {
         for (final char choice : choices) {
             if (currentCharIs(choice)) {
@@ -76,70 +57,46 @@ public class MaskedPasswordBuilder {
         return false;
     }
 
-    /**
-     * Returns {@code true} if the current character is {@code character}; {@code false} at end of input.
-     *
-     * @param character The character to check.
-     * @return {@code true} if the current character is {@code character}.
-     */
+    /** Returns whether the current character is {@code character}; {@code false} at end of input. */
     public boolean currentCharIs(final char character) {
         return hasNext() && stringToMask.charAt(currentIndex) == character;
     }
 
-    /**
-     * Returns {@code true} if the current character is a whitespace; {@code false} at end of input.
-     *
-     * @return {@code true} if the current character is a whitespace.
-     */
+    /** Returns whether the current character is whitespace; {@code false} at end of input. */
     public boolean currentCharIsWhitespace() {
         return hasNext() && Character.isWhitespace(stringToMask.charAt(currentIndex));
     }
 
-    /** Saves the current index, to be used by {@link MaskedPasswordBuilder#reset}. */
+    /** Saves the current index for {@link #reset}. */
     public void mark() {
         savedCurrentIndex = currentIndex;
     }
 
-    /**
-     * Resets the current character (or index) to the one set by {@link MaskedPasswordBuilder#mark()}.
-     */
+    /** Returns to the index saved by {@link #mark}. */
     public void reset() {
         currentIndex = savedCurrentIndex;
     }
 
-    /**
-     * Appends the password mask at the {@code index}.
-     *
-     * @param index the index in the current buffer to append the masked password at.
-     */
+    /** Masks from {@code index} up to the current character. */
     public void maskPasswordAt(final int index) {
         result.append(stringToMask, lastAddedIndex, index).append(MASKED_PASSWORD);
         lastAddedIndex = currentIndex;
     }
 
-    /**
-     * Find the next password in the input.
-     *
-     * @return {@code true} if there is another password to be found in the string to mask.
-     */
+    /** Moves past the next case-insensitive occurrence of the pattern; {@code false} if none. */
     public boolean findNextPassword() {
-        final int lastStart = stringToMask.length() - patternLength;
+        final int lastStart = stringToMask.length() - pattern.length();
         for (int index = currentIndex; index <= lastStart; index++) {
-            if (stringToMask.regionMatches(true, index, pattern, 0, patternLength)) {
-                currentIndex = index + patternLength;
+            if (stringToMask.regionMatches(true, index, pattern, 0, pattern.length())) {
+                currentIndex = index + pattern.length();
                 return true;
             }
         }
         return false;
     }
 
-    /**
-     * Builds the masked string.
-     *
-     * @return the masked string.
-     */
+    /** Returns the masked string. */
     public String build() {
-        result.append(stringToMask.substring(lastAddedIndex));
-        return result.toString();
+        return result.append(stringToMask.substring(lastAddedIndex)).toString();
     }
 }

@@ -2,12 +2,7 @@ package io.github.jframe.tracing;
 
 import java.util.Set;
 
-/**
- * Rules for excluding methods from tracing instrumentation.
- *
- * <p>Provides a constant set and a utility method to determine whether a method
- * should be excluded from span creation, based on well-known Java object methods and application-specific configuration.
- */
+/** Decides which methods are not traced. */
 public final class MethodExclusionRules {
 
     /** Well-known Java object methods that are always excluded. */
@@ -18,20 +13,11 @@ public final class MethodExclusionRules {
     }
 
     /**
-     * Returns {@code true} if the given method should be excluded from tracing.
+     * Excludes {@link #EXCLUDED_NAMES} and configured names, the latter ignoring the case of {@code methodName}.
      *
-     * <p>A method is excluded when:
-     * <ul>
-     * <li>its name is one of {@link #EXCLUDED_NAMES}, or</li>
-     * <li>its lowercase name is present in {@code configExcludedMethods}.</li>
-     * </ul>
-     *
-     * <p>When {@code configExcludedMethods} is empty (the common case) the lowercase
-     * conversion is skipped entirely, avoiding a per-call string allocation.
-     *
-     * @param methodName            the simple method name to test
-     * @param configExcludedMethods set of method names (lowercase) from application configuration
-     * @return {@code true} if the method should be excluded
+     * @param methodName            the simple method name
+     * @param configExcludedMethods configured names, lowercase
+     * @return whether the method is excluded
      */
     public static boolean isExcluded(final String methodName, final Set<String> configExcludedMethods) {
         return EXCLUDED_NAMES.contains(methodName)

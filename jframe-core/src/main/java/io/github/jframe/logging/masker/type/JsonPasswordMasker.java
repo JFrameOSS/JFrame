@@ -34,11 +34,7 @@ public class JsonPasswordMasker implements Masker {
         return false;
     }
 
-    /**
-     * Returns the index of the QUOTE that starts the JSON value.
-     *
-     * <p>Will return {@code null} if there is no quote found.
-     */
+    /** Advances past the colon; {@code true} when positioned on the value's opening quote. */
     private static boolean readUntilStartOfJsonValue(final MaskedPasswordBuilder builder) {
         readWhiteSpaces(builder);
         if (builder.currentCharIs(COLON)) {

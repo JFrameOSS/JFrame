@@ -9,12 +9,12 @@ import static java.util.Objects.requireNonNull;
 /**
  * Abstract {@link ModelConverter} type.
  *
- * @param <S> the factory of the input object
- * @param <T> the factory of the domain object
+ * @param <S> the type of the input object
+ * @param <T> the type of the domain object
  */
 public abstract class AbstractModelConverter<S, T> implements ModelConverter<S, T> {
 
-    /** The domain factory. */
+    /** The domain type. */
     private final Class<T> targetType;
 
     /** The conversion strategy for null lists values. */
@@ -23,7 +23,7 @@ public abstract class AbstractModelConverter<S, T> implements ModelConverter<S, 
     /**
      * Constructs a {@link AbstractModelConverter}.
      *
-     * @param targetType the target factory
+     * @param targetType the target type
      */
     protected AbstractModelConverter(final Class<T> targetType) {
         this(targetType, returnEmptyList(targetType));
@@ -41,7 +41,7 @@ public abstract class AbstractModelConverter<S, T> implements ModelConverter<S, 
      * <li>{@link DefaultNullListConversionStrategies#returnEmptyList(Class)}
      * </ul>
      *
-     * @param targetType                 the target factory.
+     * @param targetType                 the target type.
      * @param nullListConversionStrategy the strategy how to handle null lists.
      */
     protected AbstractModelConverter(final Class<T> targetType, final NullListConversionStrategy<T> nullListConversionStrategy) {

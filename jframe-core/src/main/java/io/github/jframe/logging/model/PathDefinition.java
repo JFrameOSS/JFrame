@@ -29,11 +29,6 @@ public class PathDefinition {
 
     /** Check whether the method and path matches this definition. */
     public boolean matches(final String method, final String path) {
-        boolean matches = true;
-        if (this.method != null) {
-            matches = this.method.equals(method);
-        }
-
-        return matches && matcher.match(this.pattern, path);
+        return (this.method == null || this.method.equals(method)) && matcher.match(this.pattern, path);
     }
 }

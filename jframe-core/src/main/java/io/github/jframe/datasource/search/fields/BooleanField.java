@@ -32,13 +32,18 @@ public final class BooleanField extends SearchCriterium {
      */
     public BooleanField(final String columnName, final String value) {
         super(columnName, SearchType.BOOLEAN);
+        this.value = parse(value);
+    }
+
+    /** Blank means {@code false}; anything but true or false is rejected. */
+    static boolean parse(final String value) {
         if (StringUtils.isBlank(value)) {
-            this.value = false;
-        } else if ("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)) {
-            this.value = Boolean.parseBoolean(value);
-        } else {
-            throw new InvalidFieldValueException("Invalid boolean value", value);
+            return false;
         }
+        if ("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)) {
+            return Boolean.parseBoolean(value);
+        }
+        throw new InvalidFieldValueException("Invalid boolean value", value);
     }
 
     /**
