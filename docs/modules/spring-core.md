@@ -106,7 +106,7 @@ The `@ConditionalOnMissingBean` on the default ensures your bean takes precedenc
 | `AccessDeniedException` | 403 | `ErrorResponseResource` |
 | `Throwable` (catch-all) | 500 | `ErrorResponseResource` |
 
-`Retry-After` is whole seconds until the reset date, rounded up, at least 1; absent without a reset date. `ErrorResponseWriter`, used by security filters, sends neither it nor `X-RateLimit-*` headers.
+`Retry-After` is whole seconds until the reset date, rounded up, at least 1; absent without a reset date. `ErrorResponseWriter`, used by security filters, sends the same headers. `X-RateLimit-Reset` and `Retry-After` are sent only with a reset date.
 
 ### Fallback `/error` controller
 

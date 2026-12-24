@@ -41,7 +41,7 @@ public void specialMethod() { ... }
 - Names: `toString`, `hashCode`, `equals`, `clone`
 - Config: `jframe.otlp.excluded-methods` (default: health, actuator, ping, status, info, metrics)
 
-On exception: `span.recordException()`, `span.setStatus(ERROR)`, rethrow.
+On exception: `span.recordException()`, `span.setStatus(ERROR)`, rethrow. Recorded message and stack trace have user info and sensitive query values masked in `scheme://` URLs (also on `TracingEnricher` and in the interceptor's failure log message; thrown exception unchanged; relative URLs, paths, fragments not masked). **Exceptions logged as a throwable are NOT masked in application logs or OTLP log export.**
 
 ## Configuration
 

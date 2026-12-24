@@ -196,7 +196,7 @@ Built-in maskers: `JsonPasswordMasker`, `UriQueryStringPasswordMasker`.
 
 `HttpHeaderMasker` always masks `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`, `Api-Key`, `X-Auth-Token`, `X-Access-Token`, `Private-Token`, `X-CSRF-Token`, `X-XSRF-Token`, `X-Amz-Security-Token`. Add project headers to `jframe.logging.fields-to-mask`.
 
-`HttpUriMasker.mask(URI, PasswordMasker)` / `maskQuery(rawQuery, PasswordMasker)`: removes user info and turns sensitive query values (also empty ones) into `***`. Fragments are not masked.
+`HttpUriMasker.mask(URI, PasswordMasker)` / `maskQuery(rawQuery, PasswordMasker)`: removes user info and turns sensitive query values (also empty ones) into `***`. Fragments are not masked. `maskText(text, PasswordMasker)` does the same for `scheme://` URLs in free text (not relative URLs or paths).
 
 ## Tracing Utilities
 

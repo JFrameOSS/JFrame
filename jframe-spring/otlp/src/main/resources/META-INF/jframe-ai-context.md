@@ -74,7 +74,9 @@ The client span is current during a `RestClient`/`RestTemplate` call; for `WebCl
 
 `HttpFilter`/`ReactiveHttpFilter` mask URL secrets in request logs and span query attributes (recorded as sent).
 
-With `HttpLogger` on DEBUG, `WebClient` bodies are streamed; the response is logged once the body is read, released, cancelled or failed, never if not subscribed. **Warning:** `jframe.logging.response-length=-1` (default) copies the whole body into memory; set a limit for large bodies.
+With `HttpLogger` on DEBUG, response bodies are streamed, not buffered. `RestClient`/`RestTemplate`: logged once the body is read or the response closed. `WebClient`: once the body is read, released, cancelled or failed, never if not subscribed. Cut to `jframe.logging.response-length`: `... [TRUNCATED: N bytes]`, `... [CANCELLED: N bytes read]`. Body read errors are not recorded on the span. **Warning:** `-1` (default) keeps the whole body in memory; set a limit for large bodies.
+
+Exceptions recorded on spans have user info and sensitive query values masked in `scheme://` URLs (message and stack trace; thrown exception unchanged). JFrame's own log lines quoting exception messages mask them too. Not masked: relative URLs, paths, fragments. **Exceptions logged as a throwable, including stack traces, are NOT masked in application logs or OTLP log export.**
 
 ## Error Response Enrichment
 
@@ -103,5 +105,6 @@ public void slowMethod() { ... }
 
 **Outbound address guard** (opt-in, for user-supplied URLs): `builder(serviceName, connectTimeout, readTimeout, TlsOptions, OutboundAddressGuard)` or `HttpClientSSLFactory.createRequestFactory(TlsOptions, Duration, Duration, OutboundAddressGuard)`. Address rules: jframe-core.
 
-- **Not protected:** proxied calls, a NAT64 gateway with an organisation's own prefix, clients whose request factory or HTTP client is replaced. Schemes and ports unrestricted.
+- **Not protected:** calls through an HTTP proxy, a NAT64 gateway with an organisation's own prefix, your own client after replacing a `createRequestFactory` factory. Schemes and ports unrestricted.
+- On a guarded builder `requestFactory(...)` throws `IllegalStateException` (also on clones, in `apply(...)`, after `RestClient.mutate()`), so `MockRestServiceServer.bindTo(builder).build()` throws; tests use the overload without a guard.
 - Redirect targets are checked. Refusal: `OutboundAddressRefusedException`, wrapped by `RestClient` in `ResourceAccessException`.

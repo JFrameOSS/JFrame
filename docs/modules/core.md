@@ -320,9 +320,10 @@ try (var fields = EcsFields.tagCloseable(REQUEST_ID, reqId)
 ```java
 HttpUriMasker.mask(uri, passwordMasker);           // whole URI
 HttpUriMasker.maskQuery(rawQuery, passwordMasker); // percent-encoded query
+HttpUriMasker.maskText(text, passwordMasker);      // URLs inside free text
 ```
 
-Sensitive parameters are the configured fields to mask and well-known names such as `access_token`, `api_key`, `signature` and `x-amz-signature`. URL fragments are not masked.
+Sensitive parameters are the configured fields to mask and well-known names such as `access_token`, `api_key`, `signature` and `x-amz-signature`. URL fragments are not masked. `maskText` masks only `scheme://` URLs, not relative URLs or secrets in paths.
 
 ## Outbound address guard
 

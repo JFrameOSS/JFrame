@@ -147,12 +147,13 @@ Both create CLIENT spans with attributes: `peer.service`, request/response detai
 - Code running after a `WebClient` response finds the call's transaction and request IDs in the MDC only if the thread already had them. The response log has them.
 - The client span is current while a `RestClient` or `RestTemplate` call executes. For `WebClient`, only on the subscribing thread until `subscribe` returns, not on Netty threads.
 - `HttpFilter` and `ReactiveHttpFilter` request logs, and span query attributes, have [URL secrets masked](core.md#log-masking). Span queries are recorded as sent (`a%26b`).
-- `WebClient` response bodies are streamed to the caller, with or without logging.
-- With `DEBUG` on for `io.github.jframe.logging.HttpLogger`, the response is logged once the body has been read, released, cancelled or has failed. It isn't logged if the body is never subscribed to.
+- Response bodies are streamed to the caller, with or without logging.
+- With `DEBUG` on for `io.github.jframe.logging.HttpLogger`, a `RestClient` or `RestTemplate` response is logged once its body is read or the response is closed.
+- A `WebClient` response is logged once the body has been read, released, cancelled or has failed. It isn't logged if the body is never subscribed to.
 - A shortened body ends in `... [TRUNCATED: N bytes]`, a cancelled one in `... [CANCELLED: N bytes read]`.
-- Body read errors reach the caller unchanged, and response cookies are kept when logging is on.
+- Body read errors reach the caller unchanged and aren't recorded on the span. `WebClient` response cookies are kept when logging is on.
 
-> **Warning:** `jframe.logging.response-length` defaults to `-1` (unlimited), so with `DEBUG` on the whole `WebClient` body is copied into memory. Set a limit for large bodies.
+> **Warning:** `jframe.logging.response-length` defaults to `-1` (unlimited), so with `DEBUG` on the whole response body is kept in memory. Set a limit for large bodies.
 
 ## Trace IDs with export off
 
@@ -177,6 +178,10 @@ When tracing is enabled, `TracingResponseEnricher` adds `traceId` and `spanId` a
 Consumers of this API can also read the W3C `traceparent` header in response headers, which contains the same trace ID in standard format.
 
 Error spans also record the exception via OpenTelemetry's `recordException`, along with HTTP attributes (uri, method, status, content-type).
+
+In recorded exception messages and stack traces, user info and sensitive query values in `scheme://` URLs are [masked](core.md#log-masking). JFrame's own log lines that quote an exception message mask it the same way. The thrown exception is unchanged. Relative URLs and secrets in paths or fragments aren't masked.
+
+> **Warning:** exceptions logged as a throwable, including their stack traces, are **not** masked in application logs or in logs exported over OTLP.
 
 ## Traced HTTP client
 
@@ -212,14 +217,15 @@ RestClient partners = tracedRestClientFactory
 
 **Not protected:**
 
-- Calls through a proxy.
+- Calls through an HTTP proxy.
 - Calls through a NAT64 gateway using your organisation's own prefix.
-- Clients whose request factory or HTTP client you replace after creation.
 - Schemes and ports: restrict these yourself.
+
+On a guarded builder, `requestFactory(...)` throws `IllegalStateException`, also on clones, inside `apply(...)` and after `RestClient.mutate()`. `MockRestServiceServer.bindTo(builder).build()` therefore throws too. In tests, use the `builder(...)` overload without a guard.
 
 Internal, reserved and cloud metadata addresses are refused unless allowed; see the [address rules](core.md#outbound-address-guard). Redirect targets are checked too. A refusal is an `OutboundAddressRefusedException`, which `RestClient` wraps in `ResourceAccessException`; its message names the host, not the resolved address.
 
-`HttpClientSSLFactory.createRequestFactory(options, connectTimeout, readTimeout, guard)` gives the same protection with `Duration` timeouts.
+`HttpClientSSLFactory.createRequestFactory(options, connectTimeout, readTimeout, guard)` gives the same protection with `Duration` timeouts. It can't stop you from replacing that factory on your own client.
 
 ## SSL/TLS client factory
 

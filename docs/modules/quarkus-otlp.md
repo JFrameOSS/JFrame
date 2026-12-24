@@ -92,6 +92,10 @@ Consumers of this API can also read the W3C `traceparent` header in response hea
 
 Error span attributes: `error=true`, `error.type`, `error.message`, `http.status_code`, `http.method`, `http.uri`. The query attribute is recorded as sent, with [secrets masked](core.md#log-masking).
 
+In recorded exception messages and stack traces, user info and sensitive query values in `scheme://` URLs are [masked](core.md#log-masking). JFrame's own log lines that quote an exception message mask it the same way. The thrown exception is unchanged. Relative URLs and secrets in paths or fragments aren't masked.
+
+> **Warning:** exceptions logged as a throwable, including their stack traces, are **not** masked in application logs or in logs exported over OTLP.
+
 ## Auto-instrumentation defaults
 
 JFrame configures Quarkus OpenTelemetry auto-instrumentation via `microprofile-config.properties`:

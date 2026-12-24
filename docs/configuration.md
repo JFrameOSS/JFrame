@@ -21,7 +21,7 @@ HTTP logging configuration. Applies to both Spring and Quarkus core modules.
 | Property | Default | Description |
 |----------|---------|-------------|
 | `jframe.logging.disabled` | `false` | Disable all HTTP logging |
-| `jframe.logging.response-length` | `-1` | Max response body chars to log (-1 = unlimited). Cap is applied before the body is decoded and masked; it bounds only the copy passed to the logger. The application and downstream client always receive the full body. With `WebClient` and `HttpLogger` on DEBUG, `-1` copies the whole body into memory: set a limit for large bodies. |
+| `jframe.logging.response-length` | `-1` | Max response body chars to log (-1 = unlimited). Cap is applied before the body is decoded and masked; it bounds only the copy passed to the logger. The application and downstream client always receive the full body. With `HttpLogger` on DEBUG, `-1` keeps the whole `RestClient`, `RestTemplate` or `WebClient` response body in memory: set a limit for large bodies. |
 | `jframe.logging.exclude-paths` | `/actuator/*` | Path patterns to skip |
 | `jframe.logging.fields-to-mask` | `password, keyPassphrase, client_secret, secret` | Sensitive JSON fields, headers and query parameters to mask ([log masking](modules/core.md#log-masking)) |
 | `jframe.logging.allowed-content-types` | `application/json, application/xml, text/plain, ...` | Content types eligible for body logging |

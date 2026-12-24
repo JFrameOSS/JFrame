@@ -67,7 +67,7 @@ The `RequestResponseLogFilter` and `RequestDurationFilter` short-circuit when DE
 
 **Enrichers** — `ErrorResponseEnricher` beans, ordered by `@Order` (built-ins at `ErrorResponseEnricher.BUILT_IN_ORDER`): ErrorCode, TransactionId, RateLimit, MethodArgumentNotValid, ValidationError (+ Tracing with spring-otlp).
 
-`Retry-After` is whole seconds (rounded up, minimum 1), only with a reset date. `ErrorResponseWriter` sends neither it nor `X-RateLimit-*`.
+`Retry-After` is whole seconds (rounded up, minimum 1), only with a reset date. `ErrorResponseWriter` (filters) sends the same `X-RateLimit-Limit`/`-Remaining`/`-Reset` and `Retry-After`; `-Reset` and `Retry-After` only with a reset date. Its body has `limit`, `remaining`, `resetDate`, also without an application context.
 
 ## Outbound HTTP Logging
 
