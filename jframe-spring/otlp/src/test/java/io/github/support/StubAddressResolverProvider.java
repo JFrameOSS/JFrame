@@ -15,11 +15,18 @@ import java.util.stream.Stream;
 public class StubAddressResolverProvider extends InetAddressResolverProvider {
 
     private static final Map<String, List<InetAddress>> ANSWERS = new ConcurrentHashMap<>();
+    private static final Map<String, List<InetAddress>> FIRST_ANSWERS = new ConcurrentHashMap<>();
     private static final List<String> LOOKUPS = new CopyOnWriteArrayList<>();
 
     /** Makes {@code host} resolve to the given addresses. */
     public static void stub(final String host, final InetAddress... addresses) {
         ANSWERS.put(host, List.of(addresses));
+    }
+
+    /** Makes {@code host} resolve to {@code first} once and to {@code later} afterwards. */
+    public static void stubChanging(final String host, final InetAddress first, final InetAddress later) {
+        stub(host, later);
+        FIRST_ANSWERS.put(host, List.of(first));
     }
 
     /** Returns the stubbed host names looked up so far, in order. */
@@ -30,6 +37,7 @@ public class StubAddressResolverProvider extends InetAddressResolverProvider {
     /** Removes all stubs and recorded lookups. */
     public static void reset() {
         ANSWERS.clear();
+        FIRST_ANSWERS.clear();
         LOOKUPS.clear();
     }
 
@@ -47,7 +55,8 @@ public class StubAddressResolverProvider extends InetAddressResolverProvider {
                     return jdkResolver.lookupByName(host, policy);
                 }
                 LOOKUPS.add(host);
-                return answer.stream();
+                final List<InetAddress> firstAnswer = FIRST_ANSWERS.remove(host);
+                return (firstAnswer == null ? answer : firstAnswer).stream();
             }
 
             @Override

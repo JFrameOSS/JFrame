@@ -154,6 +154,24 @@ class GuardedRestClientTest extends UnitTest {
     }
 
     @Test
+    @DisplayName("Should connect to the verified address when DNS answers change between lookups")
+    void shouldConnectToVerifiedAddressWhenDnsAnswersChange() throws IOException {
+        // Given: A host resolving to the allowed server first, and to a refused address afterwards
+        StubAddressResolverProvider.stubChanging(STUBBED_HOST, InetAddress.getByName(LOOPBACK), InetAddress.getByName("::1"));
+        final RestClient client = aGuardedClient(LOOPBACK_RANGE);
+
+        // When: Calling that host
+        final String body = get(client, urlOf(STUBBED_HOST) + "/verified");
+
+        // Then: The server at the verified address answers
+        assertThat(body, is(equalTo(BODY)));
+        assertThat(requestedPaths, contains("/verified"));
+
+        // And: The next lookup returns the refused address
+        assertThat(InetAddress.getByName(STUBBED_HOST), is(equalTo(InetAddress.getByName("::1"))));
+    }
+
+    @Test
     @DisplayName("Should name the guard when it is null at creation")
     void shouldRejectNullGuardAtCreation() {
         // When: Creating a client and a request factory with a null guard
