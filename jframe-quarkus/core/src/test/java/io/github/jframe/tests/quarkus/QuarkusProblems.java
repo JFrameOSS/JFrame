@@ -4,9 +4,6 @@ import io.github.jframe.exception.factory.ErrorResponseEntityBuilder;
 import io.github.jframe.exception.mapper.AbstractExceptionMapper;
 import io.github.jframe.exception.mapper.ConstraintViolationExceptionMapper;
 import io.github.jframe.exception.mapper.HttpExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidPageExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidSearchExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidSortExceptionMapper;
 import io.github.jframe.exception.mapper.RateLimitExceededExceptionMapper;
 import io.github.jframe.exception.mapper.ThrowableMapper;
 import io.github.jframe.exception.mapper.ValidationExceptionMapper;
@@ -41,9 +38,6 @@ final class QuarkusProblems {
             new HttpExceptionMapper(),
             new ValidationExceptionMapper(),
             new RateLimitExceededExceptionMapper(),
-            new InvalidSortExceptionMapper(),
-            new InvalidSearchExceptionMapper(),
-            new InvalidPageExceptionMapper(),
             new WebApplicationExceptionMapper(),
             new ConstraintViolationExceptionMapper(),
             new ThrowableMapper()

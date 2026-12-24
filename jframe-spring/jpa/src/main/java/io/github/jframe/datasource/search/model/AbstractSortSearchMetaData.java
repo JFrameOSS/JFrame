@@ -165,34 +165,26 @@ public abstract class AbstractSortSearchMetaData extends AbstractSearchMetaData 
     private Sort toJpaSort(final List<SortableColumn> columns) {
         final List<Sort.Order> orders = new ArrayList<>();
         for (final SortableColumn col : columns) {
-            final String dir = normaliseDirection(col.getDirection());
-            final List<String> dbCols = getColumnNames().get(col.getName());
-            if (dbCols == null) {
-                continue;
-            }
-            for (final String dbCol : dbCols) {
-                orders.add(
-                    Sort.Order.by(dbCol)
-                        .with(Sort.Direction.fromString(dir))
-                        .ignoreCase()
-                        .nullsLast()
-                );
+            for (final String dbCol : getColumnNames().getOrDefault(col.getName(), Collections.emptyList())) {
+                orders.add(toSortOrder(dbCol, col.getDirection()));
             }
         }
 
         for (final SortableColumn tiebreaker : tiebreaker()) {
             final String property = tiebreaker.getName();
             if (orders.stream().noneMatch(o -> property.equals(o.getProperty()))) {
-                orders.add(
-                    Sort.Order.by(property)
-                        .with(Sort.Direction.fromString(normaliseDirection(tiebreaker.getDirection())))
-                        .ignoreCase()
-                        .nullsLast()
-                );
+                orders.add(toSortOrder(property, tiebreaker.getDirection()));
             }
         }
 
         return orders.isEmpty() ? Sort.unsorted() : Sort.by(orders);
+    }
+
+    private static Sort.Order toSortOrder(final String property, final String direction) {
+        return Sort.Order.by(property)
+            .with(Sort.Direction.fromString(normaliseDirection(direction)))
+            .ignoreCase()
+            .nullsLast();
     }
 
     /** Builds criteria orders for a virtual sort: expressions, mapped columns, then tiebreaker. */

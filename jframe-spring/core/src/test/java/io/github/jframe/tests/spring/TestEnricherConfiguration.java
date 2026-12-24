@@ -1,11 +1,10 @@
 package io.github.jframe.tests.spring;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.handler.enricher.ErrorResponseEnricher;
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.support.Extensions;
 import io.github.support.fixtures.TestApiError;
-
-import jakarta.ws.rs.core.Response;
 
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -34,7 +33,7 @@ public class TestEnricherConfiguration {
                 Extensions.add(resource, "tenant", "acme");
                 Extensions.add(resource, "enricherOrder", "late");
                 if (request.getDescription(false).endsWith(OVERRIDE_PATH)) {
-                    resource.setError(new TestApiError("ORDER_NOT_FOUND", "Order does not exist", Response.Status.NOT_FOUND));
+                    resource.setError(new TestApiError("ORDER_NOT_FOUND", "Order does not exist", ApiStatus.NOT_FOUND));
                 }
             }
         };

@@ -1,5 +1,6 @@
 package io.github.jframe.validation;
 
+import io.github.jframe.exception.core.ValidationException;
 import io.github.support.UnitTest;
 
 import java.util.List;
@@ -17,6 +18,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -27,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * <li>Error accumulation and retrieval</li>
  * <li>Nested path management (push/pop)</li>
  * <li>Rejection methods (reject, rejectValue, rejectIf, rejectValueIf)</li>
- * <li>Hamcrest matcher integration</li>
+ * <li>Predicate-based rejection</li>
  * <li>Field rejection fluent API</li>
  * <li>Error merging from other ValidationResults</li>
  * <li>Indexed nested paths (e.g., items[0].name)</li>
@@ -125,7 +127,7 @@ public class ValidationResultTest extends UnitTest {
         final String code = "INVALID_VALUE";
 
         // When: Rejecting if matcher matches
-        validationResult.rejectIf(value, containsString("es"), code);
+        validationResult.rejectIf(value, containsString("es")::matches, code);
 
         // Then: Error is added
         assertThat(validationResult.hasErrors(), is(true));
@@ -140,7 +142,7 @@ public class ValidationResultTest extends UnitTest {
         final String code = "INVALID_VALUE";
 
         // When: Rejecting if matcher matches
-        validationResult.rejectIf(value, containsString("xyz"), code);
+        validationResult.rejectIf(value, containsString("xyz")::matches, code);
 
         // Then: No error is added
         assertThat(validationResult.hasErrors(), is(false));
@@ -203,7 +205,7 @@ public class ValidationResultTest extends UnitTest {
         final String code = "TOO_SMALL";
 
         // When: Rejecting value if matcher matches
-        validationResult.rejectValueIf(value, is(equalTo(5)), code);
+        validationResult.rejectValueIf(value, is(equalTo(5))::matches, code);
 
         // Then: Error is added
         assertThat(validationResult.hasErrors(), is(true));
@@ -218,7 +220,7 @@ public class ValidationResultTest extends UnitTest {
         final String code = "TOO_HIGH";
 
         // When: Rejecting value if matcher matches
-        validationResult.rejectValueIf(value, is(equalTo(150)), field, code);
+        validationResult.rejectValueIf(value, is(equalTo(150))::matches, field, code);
 
         // Then: Error is added with field
         assertThat(validationResult.getErrors(), hasSize(1));
@@ -354,5 +356,36 @@ public class ValidationResultTest extends UnitTest {
         // Then: Error has complete nested path
         assertThat(validationResult.getErrors(), hasSize(1));
         assertThat(validationResult.getErrors().getFirst().getField(), is(equalTo("order.items[0].product.name")));
+    }
+
+    @Test
+    @DisplayName("Should throw with every error in the order added when result has errors")
+    public void shouldThrowWithEveryErrorInOrderWhenResultHasErrors() {
+        // Given: A validation result with several errors
+        final ValidationError first = new ValidationError("name", "REQUIRED");
+        final ValidationError second = new ValidationError("GLOBAL");
+        final ValidationError third = new ValidationError("age", "TOO_HIGH");
+        validationResult.addError(first);
+        validationResult.addError(second);
+        validationResult.addError(third);
+
+        // When: Throwing if invalid
+        final ValidationException exception = assertThrows(
+            ValidationException.class,
+            () -> validationResult.throwIfInvalid()
+        );
+
+        // Then: The exception carries all errors in the order added
+        assertThat(exception.getValidationResult().getErrors(), contains(first, second, third));
+    }
+
+    @Test
+    @DisplayName("Should not throw when result has no errors")
+    public void shouldNotThrowWhenResultHasNoErrors() {
+        // Given: A validation result without errors (set up in @BeforeEach)
+
+        // When: Throwing if invalid
+        // Then: Nothing is thrown
+        assertDoesNotThrow(() -> validationResult.throwIfInvalid());
     }
 }

@@ -211,6 +211,32 @@ class ExceptionHandlingContractTest {
     }
 
     @Test
+    @DisplayName("Should include Retry-After header with the seconds until the reset date")
+    void shouldIncludeRetryAfterHeaderWithSecondsUntilResetDate() throws Exception {
+        // Given: An endpoint whose rate limit resets in one minute
+        // When: Calling the endpoint
+        final MockHttpServletResponse response = perform(get("/test/rate-limit-one-minute"));
+
+        // Then: Retry-After holds the remaining seconds
+        final String retryAfter = response.getHeader("Retry-After");
+        assertThat(retryAfter, is(notNullValue()));
+        assertThat(Long.parseLong(retryAfter), is(both(greaterThan(30L)).and(lessThanOrEqualTo(60L))));
+    }
+
+    @Test
+    @DisplayName("Should not include X-RateLimit-Reset and Retry-After headers without a reset date")
+    void shouldNotIncludeResetHeadersWithoutResetDate() throws Exception {
+        // Given: An endpoint whose rate limit has no reset date
+        // When: Calling the endpoint
+        final MockHttpServletResponse response = perform(get("/test/rate-limit-without-reset"));
+
+        // Then: 429 without the reset headers
+        assertThat(response.getStatus(), is(429));
+        assertThat(response.getHeader("X-RateLimit-Reset"), is(nullValue()));
+        assertThat(response.getHeader("Retry-After"), is(nullValue()));
+    }
+
+    @Test
     @DisplayName("Should render invalid sort with rejected input extensions")
     void shouldRenderInvalidSortWithRejectedInput() throws Exception {
         // Given / When: Invalid sort field

@@ -93,7 +93,7 @@
       "matchPackageNames": [
         "io.opentelemetry.instrumentation{/,}**"
       ],
-      "allowedVersions": "<2.29"
+      "allowedVersions": "<2.35"
     },
     {
       "description": "Aligned to quarkus-bom; bump manually with Quarkus",

@@ -16,63 +16,9 @@ import static io.github.jframe.autoconfigure.properties.LoggingProperties.CONFIG
 import static io.github.jframe.logging.filter.FilterRegistrator.register;
 
 /**
- * Configuration class for the {@link RequestResponseLogFilter}.
+ * Registers the {@link RequestResponseLogFilter}.
  *
- * <p>This configuration enables comprehensive logging of HTTP request and response details including
- * headers, bodies, status codes, and other metadata. The filter provides detailed visibility into
- * API interactions for debugging, auditing, and compliance purposes.
- *
- * <p>Request and response logging is valuable for:
- * <ul>
- * <li>Debugging integration issues and API problems</li>
- * <li>Security auditing and compliance requirements</li>
- * <li>API usage analysis and monitoring</li>
- * <li>Troubleshooting production incidents</li>
- * <li>Understanding data flow in distributed systems</li>
- * </ul>
- *
- * <h2>Configuration Properties</h2>
- * <p>The filter can be configured using the following properties:
- * <ul>
- * <li>{@code jframe.logging.filters.request-response.enabled} - Enable/disable the filter
- * (default: true)</li>
- * <li>{@code jframe.logging.filters.request-response.order} - Filter execution order (default: -700)</li>
- * <li>{@code jframe.logging.response-length} - Maximum response body length to log (default: -1 for unlimited)</li>
- * <li>{@code jframe.logging.allowed-content-types} - Content types to include in logging</li>
- * <li>{@code jframe.logging.exclude-paths} - Request paths to exclude from logging</li>
- * <li>{@code jframe.logging.fields-to-mask} - Sensitive field names to mask in logs</li>
- * </ul>
- *
- * <h2>Configuration Example</h2>
- * <pre>
- * jframe:
- * logging:
- * response-length: 10000
- * allowed-content-types:
- * - application/json
- * - application/xml
- * exclude-paths:
- * - /health
- * - /actuator/**
- * fields-to-mask:
- * - password
- * - token
- * - apiKey
- * filters:
- * request-response:
- * enabled: true
- * order: -700
- * </pre>
- *
- * <p><strong>Security Note:</strong> This filter automatically masks sensitive fields (like passwords)
- * in request and response bodies. Configure {@code fields-to-mask} to add additional sensitive field names.
- *
- * <p><strong>Performance Note:</strong> The filter uses a {@link FilterVoter} to selectively log requests
- * based on content type and path patterns, minimizing performance impact on high-volume endpoints.
- *
- * @see RequestResponseLogFilter
- * @see RequestResponseLogger
- * @see FilterVoter
+ * <p>Enabled by default; {@code jframe.logging.filters.request-response.order} defaults to -700.
  */
 @Slf4j
 @Configuration

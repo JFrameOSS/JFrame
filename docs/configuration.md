@@ -4,28 +4,41 @@ Complete configuration property reference for all JFrame modules.
 
 ## Application properties
 
-Required for all modules. Spring: `application.yml`. Quarkus: `application.properties`.
+Used by all modules. Spring: `application.yml`. Quarkus: `application.properties`.
+
+Set `name`, `group` and `version`. If you omit one, the application still starts with `--- UNSET ---`.
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `jframe.application.name` | *required* | Service name (used in tracing, logs) |
-| `jframe.application.group` | *required* | Organization/namespace |
-| `jframe.application.version` | *required* | Application version |
+| `jframe.application.name` | `--- UNSET ---` | Service name, used in tracing and logs |
+| `jframe.application.group` | `--- UNSET ---` | Organisation or namespace |
+| `jframe.application.version` | `--- UNSET ---` | Application version |
 | `jframe.application.environment` | `dev` | Runtime environment |
-| `jframe.application.url` | `http://localhost:8080` | Base URL (Spring only) |
+| `jframe.application.url` | `http://localhost:8080` | Base URL |
 
 ## Logging properties
 
-HTTP logging configuration. Applies to both Spring and Quarkus core modules.
+HTTP logging settings for the Spring and Quarkus core modules.
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `jframe.logging.disabled` | `false` | Disable all HTTP logging |
-| `jframe.logging.response-length` | `-1` | Max response body chars to log (-1 = unlimited). Cap is applied before the body is decoded and masked; it bounds only the copy passed to the logger. The application and downstream client always receive the full body. |
+| `jframe.logging.disabled` | `false` | Quarkus: turns off outbound call logging only. No effect on Spring. To turn off other logging, use the [filter toggles](#filters). |
+| `jframe.logging.response-length` | `-1` | Body length limit for logs. `-1` is unlimited. See [Body length limit](#body-length-limit). |
 | `jframe.logging.exclude-paths` | `/actuator/*` | Path patterns to skip |
-| `jframe.logging.fields-to-mask` | `password, keyPassphrase, client_secret, secret` | Sensitive JSON fields to mask |
-| `jframe.logging.allowed-content-types` | `application/json, application/xml, text/plain, ...` | Content types eligible for body logging |
-| `jframe.logging.body-excluded-content-types` | `multipart/form-data` | Content types excluded from body logging |
+| `jframe.logging.fields-to-mask` | `password, keyPassphrase, client_secret, secret` | JSON fields, headers and query parameters to mask ([log masking](modules/core.md#log-masking)). |
+| `jframe.logging.allowed-content-types` | `application/json`, `application/graphql+json`, `application/hal+json`, `application/problem+json`, `application/vnd.spring-boot.actuator.v1+json`, `application/vnd.spring-boot.actuator.v3+json`, `application/vnd.spring-cloud.config-server.v2+json`, `application/x-www-form-urlencoded`, `application/xml`, `multipart/form-data`, `text/plain`, `text/xml` | Content types that are logged |
+| `jframe.logging.body-excluded-content-types` | `multipart/form-data` | Content types whose body is not logged |
+
+### Body length limit
+
+`jframe.logging.response-length` works on Spring only. The application and client always get the full body.
+
+- Server responses: the limit is in bytes.
+- Request bodies and outbound client bodies: the limit is in characters.
+
+With `-1` and `HttpLogger` on `DEBUG`, `RestClient`, `RestTemplate` and `WebClient` response bodies stay in memory. Set a limit for large bodies.
+
+Quarkus does not log server response bodies, so the property has no effect there. Support is planned for 2.1.0.
 
 ## Exception handling properties
 
@@ -42,38 +55,37 @@ Error response format and handler configuration. Applies to both Spring and Quar
 |----------|---------|-------------|
 | `jframe.datasource.proxy.enabled` | `true` | Wrap every `DataSource` bean in a SQL-logging `ProxyDataSource` (`jframe-spring-jpa`). |
 
-### Filter toggles
+## Filters
 
-All filters support `enabled` and `order` properties. Defaults shown below.
+Set properties under `jframe.logging.filters.<filter>`. Lower order or priority runs earlier on the request.
 
-#### Spring Boot
+### Spring Boot
 
-| Property | Default | Description |
-|----------|---------|-------------|
-| `jframe.logging.filters.request-duration.enabled` | `true` | Measure request duration |
-| `jframe.logging.filters.request-duration.order` | `-17500` | Filter order (earliest) |
-| `jframe.logging.filters.request-response.enabled` | `true` | Log request/response bodies |
-| `jframe.logging.filters.request-response.order` | `-950` | Filter order |
-| `jframe.logging.filters.transaction-id.enabled` | `false` | Read/generate transaction ID (opt-in) |
-| `jframe.logging.filters.transaction-id.order` | `-500` | Filter order |
-| `jframe.logging.filters.request-id.enabled` | `false` | Enable request ID filter (opt-in) |
-| `jframe.logging.filters.request-id.order` | `-400` | Filter order |
-| `jframe.logging.filters.user-identity.enabled` | `true` | Capture authenticated user |
-| `jframe.logging.filters.user-identity.order` | `-100` | Filter order |
+Each filter has `enabled` and `order` properties.
 
-#### Quarkus
+| Filter | Module | `enabled` | `order` | What it does |
+|--------|--------|-----------|---------|--------------|
+| `request-id` | `spring-core` | `false` | `-900` | Generates a request ID |
+| `transaction-id` | `spring-core` | `false` | `-800` | Reads or generates a transaction ID |
+| `request-response` | `spring-core` | `true` | `-700` | Logs requests and responses at `DEBUG` |
+| `request-duration` | `spring-core` | `true` | `-600` | Logs the request duration |
+| `user-identity` | `spring-otlp` | `true` | `100` | Adds the authenticated user and roles to the MDC |
 
-Quarkus filters use JAX-RS `@Priority` (lower = earlier). Three enabled by default, rest opt-in.
+### Quarkus
 
-| Property | Default | Description |
-|----------|---------|-------------|
-| `jframe.logging.filters.transaction-id.enabled` | `false` | Read/generate transaction ID (Priority 100, opt-in) |
-| `jframe.logging.filters.request-id.enabled` | `false` | Generate unique request ID (Priority 200, opt-in) |
-| `jframe.logging.filters.request-duration.enabled` | `true` | Measure request duration (Priority 300) |
-| `jframe.logging.filters.request-response.enabled` | `true` | Log request/response bodies (Priority 400) |
-| `jframe.logging.filters.outbound-correlation.enabled` | `false` | Propagate correlation IDs (Outbound Priority 100, opt-in) |
-| `jframe.logging.filters.outbound-logging.enabled` | `false` | Log outbound calls (Outbound Priority 300, opt-in) |
-| `jframe.logging.filters.user-identity.enabled` | `true` | Capture authenticated user (Priority 50) |
+Each filter has an `enabled` property. The JAX-RS `@Priority` is fixed.
+
+| Filter | Module | `enabled` | Priority | What it does |
+|--------|--------|-----------|----------|--------------|
+| `transaction-id` | `quarkus-core` | `false` | `100` | Reads or generates a transaction ID |
+| `request-id` | `quarkus-core` | `false` | `200` | Generates a request ID |
+| `user-identity` | `quarkus-otlp` | `true` | `250` | Adds the authenticated user and roles to the MDC |
+| `request-duration` | `quarkus-core` | `true` | `300` | Logs the request duration |
+| `request-response` | `quarkus-core` | `true` | `400` | Logs requests and responses at `DEBUG`, without response bodies |
+| `outbound-correlation` | `quarkus-core` | `false` | `100` (client) | Adds ID headers to outbound calls |
+| `outbound-logging` | `quarkus-core` | `false` | `300` (client) | Logs outbound calls |
+
+Response filters run in reverse order.
 
 ## OpenTelemetry properties
 
@@ -81,15 +93,15 @@ Applies to both `spring-otlp` and `quarkus-otlp` modules.
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `jframe.otlp.disabled` | `true` | Disable tracing. **Both runtimes now default to `true`.** Quarkus consumers who relied on telemetry being on by default must explicitly set `jframe.otlp.disabled=false`. |
+| `jframe.otlp.disabled` | `true` | Spring: turns telemetry off. Quarkus: turns off JFrame spans only. To stop all Quarkus telemetry, also set `quarkus.otel.sdk.disabled=true`. |
 | `jframe.otlp.url` | `http://localhost:4318` | OTLP collector endpoint |
-| `jframe.otlp.exporter` | `otlp` | Exporter: `otlp`, `jaeger`, `zipkin` |
+| `jframe.otlp.exporter` | `otlp` | Spring only. Exporter: `otlp`, `jaeger`, `zipkin` |
 | `jframe.otlp.sampling-rate` | `1.0` | Sampling rate (0.0–1.0) |
 | `jframe.otlp.timeout` | `10s` | Export timeout |
 | `jframe.otlp.excluded-methods` | `health, actuator, ping, status, info, metrics` | Method names to exclude from tracing |
-| `jframe.otlp.propagators` | `tracecontext,baggage` | W3C trace context propagators (Quarkus only; Spring config removed) |
-| `jframe.otlp.sampler-type` | `parentbased_traceidratio` | Trace sampler strategy. Parent-based means a sampled parent keeps all its child spans. |
-| `jframe.otlp.excluded-resource-attributes` | `process.command_args,process.command_line,process.executable.path` | Resource attribute keys stripped before export. These three keys are excluded by default because `process.command_args` captures the JVM command line verbatim — any secret passed as a `-D` flag would appear in every exported trace. OTel semantic conventions mark them as Opt-In. `process.pid` and `process.runtime.*` are still exported. Override to re-enable. |
+| `jframe.otlp.propagators` | `tracecontext,baggage` | Quarkus only. Context propagators |
+| `jframe.otlp.sampler-type` | `parentbased_traceidratio` | Spring only. Sampler. Quarkus always uses `parentbased_traceidratio`. |
+| `jframe.otlp.excluded-resource-attributes` | `process.command_args,process.command_line,process.executable.path` | Resource attribute keys stripped before export. Excluded by default: `process.command_args` captures the JVM command line, including secrets passed as `-D` flags. OTel semantic conventions mark these keys as Opt-In. `process.pid` and `process.runtime.*` are still exported. Override to re-enable. |
 | `jframe.otlp.traces.enabled` | `true` | Enable/disable trace export independently of `jframe.otlp.disabled`. |
 | `jframe.otlp.metrics.enabled` | `true` | Enable/disable metric export independently of `jframe.otlp.disabled`. |
 | `jframe.otlp.logs.enabled` | `true` | Enable/disable log export independently of `jframe.otlp.disabled`. On Spring this also drives `otel.instrumentation.logback-appender.enabled`, which is what produces the log records in the first place. |
@@ -110,12 +122,12 @@ otel:
     timeout: ${jframe.otlp.timeout}
     protocol: http/protobuf
     compression: gzip
-  traces.exporter: ${jframe.otlp.exporter}
   traces.sampler: ${jframe.otlp.sampler-type}
+  traces.sampler.arg: ${jframe.otlp.sampling-rate}
   resource.disabled.keys: ${jframe.otlp.excluded-resource-attributes}
 ```
 
-`otel.{traces,metrics,logs}.exporter` is set to `none` when the corresponding `jframe.otlp.{signal}.enabled=false`. This is applied by an `EnvironmentPostProcessor` at startup, not in `jframe-properties.yml`.
+`otel.{traces,metrics,logs}.exporter` is set to `none` when the corresponding `jframe.otlp.{signal}.enabled=false`. Otherwise it is set to `jframe.otlp.exporter`. An `EnvironmentPostProcessor` does this at startup. An `otel.*.exporter` value you set yourself wins.
 
 **Quarkus** (`microprofile-config.properties` → `quarkus.otel.*`):
 
@@ -124,14 +136,18 @@ quarkus.otel.enabled=true
 quarkus.otel.service.name=${jframe.application.name}-${jframe.application.environment}
 quarkus.otel.propagators=${jframe.otlp.propagators:tracecontext,baggage}
 quarkus.otel.exporter.otlp.endpoint=${jframe.otlp.url}
+quarkus.otel.exporter.otlp.timeout=${jframe.otlp.timeout}
 quarkus.otel.exporter.otlp.protocol=http/protobuf
 quarkus.otel.exporter.otlp.compression=gzip
-quarkus.otel.traces.sampler=${jframe.otlp.sampler-type}
+quarkus.otel.traces.exporter=cdi
+quarkus.otel.metrics.exporter=cdi
+quarkus.otel.logs.exporter=cdi
+quarkus.otel.traces.sampler=parentbased_traceidratio
 quarkus.otel.traces.sampler.arg=${jframe.otlp.sampling-rate}
 otel.resource.disabled.keys=${jframe.otlp.excluded-resource-attributes}
 ```
 
-`otel.{traces,metrics,logs}.exporter` is set to `none` when the corresponding `jframe.otlp.{signal}.enabled=false`. This is applied by an `AutoConfiguredOpenTelemetrySdkBuilderCustomizer` at startup. Note: `otel.resource.disabled.keys` uses the plain `otel.` prefix (not `quarkus.otel.`) — this is intentional.
+`otel.{traces,metrics,logs}.exporter` is set to `none` when the corresponding `jframe.otlp.{signal}.enabled=false`. This is applied by an `AutoConfiguredOpenTelemetrySdkBuilderCustomizer` at startup. `otel.resource.disabled.keys` deliberately uses the plain `otel.` prefix, not `quarkus.otel.`.
 
 ## MDC field reference
 
@@ -139,17 +155,19 @@ Fields written to SLF4J MDC by JFrame filters and interceptors. Both Spring and 
 
 | MDC Key | Written By | Description |
 |---------|-----------|-------------|
-| `request.id` | RequestIdFilter / ScheduledAspect | Unique request identifier (UUID) |
-| `transaction.id` | TransactionIdFilter / ScheduledAspect | Business transaction identifier (UUID) |
-| `transaction.duration` | RequestDurationFilter | Request processing time in ms |
-| `event.duration` | RequestDurationFilter | Same as `transaction.duration` |
-| `trace.id` | Span enrichment (via OTEL instrumentation) | OpenTelemetry trace ID |
-| `span.id` | Span enrichment (via OTEL instrumentation) | OpenTelemetry span ID |
-| `log.type` | Various filters | Log entry type (`request_body`, `response_body`, `call_request_body`, `call_response_body`, `end`) |
-| `http.request.method` | RequestResponseLogFilter | HTTP method (GET, POST, etc.) |
-| `url.path` | RequestResponseLogFilter | Request URI path |
-| `http.response.status_code` | RequestResponseLogFilter | HTTP response status |
-| `event.outcome` | RequestResponseLogFilter | `SUCCESS` or `FAILURE` |
+| `request.id` | Request ID filter, scheduled tasks | Request identifier (UUID) |
+| `transaction.id` | Transaction ID filter, scheduled tasks | Business transaction identifier (UUID) |
+| `transaction.duration.ms` | Request duration filter | Request processing time in ms |
+| `event.duration` | Request duration filter | Same value as `transaction.duration.ms` |
+| `trace.id` | OTLP tracing | OpenTelemetry trace ID |
+| `span.id` | OTLP tracing | OpenTelemetry span ID |
+| `user.name` | User identity filter | Authenticated user |
+| `user.roles` | User identity filter | Roles of the user |
+| `event.category` | Logging filters | `REQUEST_BODY`, `RESPONSE_BODY`, `CALL_REQUEST_BODY`, `CALL_RESPONSE_BODY`, `CALL_END`, `END` |
+| `http.request.method` | Request/response logging | HTTP method |
+| `url.path` | Request/response logging | Request path |
+| `http.response.status_code` | Request/response logging | HTTP response status |
+| `event.outcome` | Spring outbound call logging | `SUCCESS`, `FAILURE` or `TIMEOUT` |
 
 ### Logback pattern example
 

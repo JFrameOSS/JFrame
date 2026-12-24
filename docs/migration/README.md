@@ -2,6 +2,12 @@
 
 Every breaking or behaviour-changing release has a guide. Read the guides for each version between the one you are on and the one you are moving to, oldest first.
 
+## 2.0.0
+
+| Guide | What changed |
+|-------|--------------|
+| [Upgrading to 2.0.0](./2.0.0-upgrading.md) | Spring Boot 4.2 minimum, `ApiStatus`, predicate validation, lighter dependencies, Swagger 3.0, unused API removed, matching Quarkus error codes, masked logs |
+
 ## 1.9.0
 
 | Guide | What changed |
@@ -49,7 +55,7 @@ Every breaking or behaviour-changing release has a guide. Read the guides for ea
 
 | Guide | What changed |
 |-------|--------------|
-| [Upgrading to 1.5.0](./1.5.0-upgrading.md) | **Start here.** Consolidated checklist covering the whole release — what breaks the compile, what changes silently, and what is new |
+| [Upgrading to 1.5.0](./1.5.0-upgrading.md) | Consolidated checklist for 1.5.0 — what breaks the compile, what changes silently, and what is new |
 | [Filters Opt-In](./1.5.0-filters-opt-in.md) | Correlation ID filters became opt-in, request logging moved to DEBUG, trace context uses only the standard W3C `traceparent` header |
 | [Library Efficiency](./1.5.0-library-efficiency.md) | Dependency and toolchain update, published Jackson constraint, request/response body-size caps |
 

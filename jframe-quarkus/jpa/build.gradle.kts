@@ -22,6 +22,7 @@ dependencies {
     testImplementation(libs.swagger.annotations)
     testImplementation(libs.jackson.annotations)
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.hamcrest)
     testImplementation(libs.mockito.core)
     testImplementation(libs.mockito.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

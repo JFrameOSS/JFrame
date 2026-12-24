@@ -36,6 +36,8 @@ import static io.github.jframe.util.constants.Constants.Headers.TX_ID_HEADER;
 @Slf4j
 public class TransactionIdFilter implements ContainerRequestFilter, ContainerResponseFilter, JFrameFilter {
 
+    private static final String TRANSACTION_ID_PROPERTY = TransactionIdFilter.class.getName();
+
     private final FilterConfig filterConfig;
 
     /**
@@ -79,6 +81,7 @@ public class TransactionIdFilter implements ContainerRequestFilter, ContainerRes
         final String headerValue = requestContext.getHeaderString(TX_ID_HEADER);
         final UUID transactionId = resolve(headerValue);
         TransactionId.set(transactionId);
+        requestContext.setProperty(TRANSACTION_ID_PROPERTY, transactionId);
         EcsFields.tag(TX_ID, TransactionId.get());
     }
 
@@ -89,9 +92,15 @@ public class TransactionIdFilter implements ContainerRequestFilter, ContainerRes
             return;
         }
         final MultivaluedMap<String, Object> headers = responseContext.getHeaders();
-        final String transactionId = TransactionId.get();
-        if (transactionId != null && !headers.containsKey(TX_ID_HEADER)) {
-            headers.putSingle(TX_ID_HEADER, transactionId);
+        if (!headers.containsKey(TX_ID_HEADER)) {
+            headers.putSingle(TX_ID_HEADER, currentId(requestContext).toString());
         }
+    }
+
+    /** Resolves the id again when the request phase was skipped, as for unmatched paths. */
+    private static UUID currentId(final ContainerRequestContext requestContext) {
+        return requestContext.getProperty(TRANSACTION_ID_PROPERTY) instanceof UUID transactionId
+            ? transactionId
+            : resolve(requestContext.getHeaderString(TX_ID_HEADER));
     }
 }

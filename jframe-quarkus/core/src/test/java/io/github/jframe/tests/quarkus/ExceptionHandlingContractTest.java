@@ -1,5 +1,6 @@
 package io.github.jframe.tests.quarkus;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.core.BadRequestException;
 import io.github.jframe.exception.core.RateLimitExceededException;
@@ -8,9 +9,6 @@ import io.github.jframe.exception.enricher.ErrorResponseEnricher;
 import io.github.jframe.exception.factory.ErrorResponseEntityBuilder;
 import io.github.jframe.exception.mapper.AbstractExceptionMapper;
 import io.github.jframe.exception.mapper.HttpExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidPageExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidSearchExceptionMapper;
-import io.github.jframe.exception.mapper.InvalidSortExceptionMapper;
 import io.github.jframe.exception.mapper.RateLimitExceededExceptionMapper;
 import io.github.jframe.exception.mapper.ThrowableMapper;
 import io.github.jframe.exception.mapper.ValidationExceptionMapper;
@@ -75,7 +73,7 @@ class ExceptionHandlingContractTest {
     void shouldRenderBusinessHttpExceptionAsProblemDetails() {
         // Given: An HttpException(ORDER_CLOSED, 409)
         final HttpException exception =
-            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT));
+            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT));
 
         // When: Mapping it
         final Response response = map(new HttpExceptionMapper(), exception, "/test/business");
@@ -98,7 +96,7 @@ class ExceptionHandlingContractTest {
     void shouldNotLeakWrappedCauseMessage() {
         // Given: An HttpException wrapping an internal cause
         final HttpException exception = new HttpException(
-            new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT),
+            new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT),
             new IllegalStateException(SECRET_MESSAGE)
         );
 
@@ -114,7 +112,7 @@ class ExceptionHandlingContractTest {
     @DisplayName("Should keep unsafe error code verbatim and omit type without base URI")
     void shouldKeepErrorCodeVerbatimWhenNoTypeBaseUri() {
         // Given: An error code containing a space and a slash
-        final HttpException exception = new HttpException(new TestApiError("BAD CODE/1", "Unsafe code", Response.Status.BAD_REQUEST));
+        final HttpException exception = new HttpException(new TestApiError("BAD CODE/1", "Unsafe code", ApiStatus.BAD_REQUEST));
 
         // When: Mapping it
         final Map<String, Object> body = body(map(new HttpExceptionMapper(), exception, "/test/unsafe-code"));
@@ -206,17 +204,17 @@ class ExceptionHandlingContractTest {
     void shouldRenderInvalidSortSearchPageWithRejectedInput() {
         // Given / When: Invalid sort, search and page inputs
         final Map<String, Object> sort = body(
-            map(new InvalidSortExceptionMapper(), new InvalidSortException("password", List.of("name", "createdAt")), "/test/invalid-sort")
+            map(new HttpExceptionMapper(), new InvalidSortException("password", List.of("name", "createdAt")), "/test/invalid-sort")
         );
         final Map<String, Object> search = body(
             map(
-                new InvalidSearchExceptionMapper(),
+                new HttpExceptionMapper(),
                 new InvalidSearchException("age", "abc", List.of("name", "age")),
                 "/test/invalid-search"
             )
         );
         final Map<String, Object> page = body(
-            map(new InvalidPageExceptionMapper(), new InvalidPageException("size", -1), "/test/invalid-page")
+            map(new HttpExceptionMapper(), new InvalidPageException("size", -1), "/test/invalid-page")
         );
 
         // Then: Error codes and rejected input are top-level
@@ -280,7 +278,7 @@ class ExceptionHandlingContractTest {
             final ContainerRequestContext requestContext, final int statusCode) {
             Extensions.add(resource, "tenant", "acme");
             Extensions.add(resource, "enricherOrder", "late");
-            resource.setError(new TestApiError("ORDER_NOT_FOUND", "Order does not exist", Response.Status.NOT_FOUND));
+            resource.setError(new TestApiError("ORDER_NOT_FOUND", "Order does not exist", ApiStatus.NOT_FOUND));
         }
     }
 

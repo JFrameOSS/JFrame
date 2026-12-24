@@ -19,7 +19,6 @@ jframe.application.environment=dev
 
 # Logging (all optional — sensible defaults provided)
 jframe.logging.disabled=false
-jframe.logging.response-length=-1
 jframe.logging.exclude-paths=/health,/actuator/*
 jframe.logging.fields-to-mask=password,client_secret,secret
 ```
@@ -30,22 +29,28 @@ JAX-RS container filters log every HTTP request and response with structured MDC
 
 ### Filter chain (execution order)
 
-| Priority | Filter | Purpose |
-|----------|--------|---------|
-| 50 | UserIdentityFilter | Captures authenticated user identity (enabled by default) |
-| 100 | TransactionIdFilter | Reads/generates transaction ID from header, stores in MDC (`transaction.id`) (opt-in) |
-| 200 | RequestIdFilter | Generates UUID per request, stores in MDC (`request.id`) (opt-in) |
-| 300 | RequestDurationFilter | Measures and logs request duration (enabled by default) |
-| 400 | RequestResponseLogFilter | Logs full request/response with body masking (enabled by default) |
+For filter names, priorities and defaults, see [Filters](../configuration.md#filters).
+
+### Correlation ids
+
+When the request-id and transaction-id filters are enabled, responses carry `x-request-id` and `x-transaction-id`. This includes error responses and unmatched paths. A header your code already set is kept.
+
+`LoggingContextCleanupFilter` clears the ids and MDC fields after each request, whichever filters are enabled. Limit: if a request moves off a worker thread, the ids stay on that thread until it handles another request.
 
 ### Debug logging
 
-The request/response and request-duration filters short-circuit when DEBUG logging is disabled, avoiding any overhead in production. Their log output is written at DEBUG level, so to see request/response bodies or duration logs, enable DEBUG on the filter loggers:
+Request, response and duration logs are written at DEBUG level. Request/response logging is skipped when DEBUG is off. To see the logs:
 
 ```properties
-quarkus.log.category."io.github.jframe.logging.filter.type.RequestResponseLogFilter".level=DEBUG
+quarkus.log.category."io.github.jframe.logging.logger.DefaultRequestResponseLogger".level=DEBUG
 quarkus.log.category."io.github.jframe.logging.filter.type.RequestDurationFilter".level=DEBUG
 ```
+
+Sensitive headers are [masked](core.md#log-masking).
+
+### Response bodies
+
+Quarkus does not log response bodies. `jframe.logging.response-length` has no effect. Response body logging is planned for 2.1.0.
 
 ### Accessing request context
 
@@ -58,8 +63,15 @@ String txId = TransactionId.get();        // UUID string or null
 
 Propagate correlation IDs to outbound JAX-RS client calls:
 
-- **OutboundCorrelationFilter** — adds `X-Request-Id` and `X-Transaction-Id` headers
-- **OutboundLoggingFilter** — logs outbound request/response details
+- **OutboundCorrelationFilter** — adds `x-request-id` and `x-transaction-id` headers
+- **OutboundLoggingFilter** — logs outbound request/response details; [URL secrets](core.md#log-masking) are masked
+
+Both are off by default:
+
+```properties
+jframe.logging.filters.outbound-correlation.enabled=true
+jframe.logging.filters.outbound-logging.enabled=true
+```
 
 Register on your JAX-RS client:
 
@@ -84,10 +96,10 @@ JAX-RS `@Provider` exception mappers convert JFrame exceptions to RFC 9457 Probl
 | Mapper | Exception | HTTP Status |
 |--------|-----------|-------------|
 | `HttpExceptionMapper` | `HttpException` (+ subclasses) | Dynamic |
-| `WebApplicationExceptionMapper` | `WebApplicationException` (JAX-RS) | From exception; 5xx → 500 |
+| `WebApplicationExceptionMapper` | `WebApplicationException` (JAX-RS) | From exception |
 | `ValidationExceptionMapper` | `ValidationException` | 400 |
 | `ConstraintViolationExceptionMapper` | `ConstraintViolationException` (Bean Validation) | 400 |
-| `RateLimitExceptionMapper` | `RateLimitExceededException` | 429 |
+| `RateLimitExceededExceptionMapper` | `RateLimitExceededException` | 429 (with limit and `Retry-After` headers) |
 | `ThrowableMapper` | `Throwable` (catch-all) | 500 |
 
 ### Error response format
@@ -107,18 +119,22 @@ RFC 9457 Problem Details with jFrame extension members:
 }
 ```
 
+Quarkus returns the same `errorCode` as Spring for all 4xx statuses.
+
 Content type: `application/problem+json`. Absent extension members are omitted (never `null`). `type` is omitted unless `jframe.exception.type-base-uri` is configured.
+
+`Retry-After` is whole seconds until the reset date, rounded up, at least 1; absent without a reset date.
 
 ### Built-in enrichers
 
-6 enrichers run on every error response (plus `TracingEnricher` from `quarkus-otlp`):
+Five enrichers run on every error response. `quarkus-otlp` adds `TracingEnricher`.
 
 | Enricher | Adds |
 |----------|------|
 | `ErrorCodeResponseEnricher` | `errorCode`, `detail` (from `ApiError` or HTTP status) |
 | `ConstraintViolationResponseEnricher` | `errors` extension (Bean Validation violations) |
 | `ValidationErrorResponseEnricher` | `errors` extension (field violations from `ValidationException`) |
-| `RateLimitResponseEnricher` | `limit`, `remaining`, `resetDate` extensions (rate limit headers still set) |
+| `RateLimitResponseEnricher` | `limit`, `remaining`, `resetDate` extensions (rate limit headers and `Retry-After` still set) |
 | `TransactionIdResponseEnricher` | `txId` extension |
 | `TracingEnricher` *(quarkus-otlp)* | `traceId`, `spanId` extensions |
 
@@ -154,7 +170,7 @@ public class TenantEnricher implements ErrorResponseEnricher {
 
 ## Request-scoped caching
 
-Prevent duplicate database queries within a single HTTP request:
+[`RequestScopedCache`](core.md#request-scoped-cache) prevents duplicate queries within one request. Annotate your subclass with `@RequestScoped`. Without a scope annotation, startup fails.
 
 ```java
 @RequestScoped
@@ -170,8 +186,8 @@ public class UserService {
     @Inject UserCache cache;
     @Inject UserRepository repo;
 
-    public User getUser(Long id) {
-        return cache.getOrLoad(id, () -> repo.findById(id));
+    public Optional<User> getUser(Long id) {
+        return cache.getOrLoad(id, repo::findByIdOptional);
     }
 }
 ```
@@ -187,7 +203,7 @@ public class QueueProcessor {
     @ScheduledWithContext
     public void processQueue() {
         // RequestId and TransactionId are set (same UUID)
-        // MDC contains req_id and tx_id for log correlation
+        // MDC contains request.id and transaction.id
         log.info("Processing queue");
         // Cleanup happens automatically in finally block
     }
@@ -210,7 +226,7 @@ The interceptor generates a single UUID used for both `RequestId` and `Transacti
 
 | Status | Description | Schema |
 |--------|-------------|--------|
-| 400 | Bad Request | `ErrorResponseResource` |
+| 400 | Bad Request | One of `ErrorResponseResource` or the validation, sort, search and page variants |
 | 401 | Unauthorized | `ErrorResponseResource` |
 | 403 | Forbidden | `ErrorResponseResource` |
 | 404 | Not Found | `ErrorResponseResource` |
@@ -228,7 +244,12 @@ Quarkus Security (401/403) raised by authentication/authorisation filters keep Q
 `CorePackageLogger` logs application metadata and registered JFrame filters at startup:
 
 ```
-INFO  [CorePackageLogger] JFrame Quarkus Core initialized
-  Application: my-service (com.example) v1.0.0 [dev]
-  Registered filters: RequestIdFilter, TransactionIdFilter, ...
+INFO  [CorePackageLogger] Application started with the following properties:
+  - Application Name: my-service
+  - Application Group: com.example
+  - Application Environment: dev
+  - Application Version: 1.0.0
+  - Default Timezone: Europe/Amsterdam
+  - Registered Filters:
+      * RequestIdFilter
 ```

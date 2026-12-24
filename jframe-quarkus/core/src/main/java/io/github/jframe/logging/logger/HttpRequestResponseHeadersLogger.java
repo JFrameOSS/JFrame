@@ -1,6 +1,7 @@
 package io.github.jframe.logging.logger;
 
 import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpHeaderMasker;
 import lombok.RequiredArgsConstructor;
 
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import jakarta.ws.rs.core.MultivaluedMap;
  * Extracts and formats HTTP headers for logging.
  *
  * <p>Headers are sorted alphabetically, multi-valued headers are joined with {@code ", "},
- * and password masking is applied on the entire formatted string.
+ * and sensitive values are masked per header.
  */
 @RequiredArgsConstructor
 public class HttpRequestResponseHeadersLogger {
@@ -48,11 +49,10 @@ public class HttpRequestResponseHeadersLogger {
         if (headers == null || headers.isEmpty()) {
             return "";
         }
-        final String formatted = buildHeaderString(headers);
-        return passwordMasker.maskPasswordsIn(formatted);
+        return buildHeaderString(headers);
     }
 
-    private static String buildHeaderString(final MultivaluedMap<String, String> headers) {
+    private String buildHeaderString(final MultivaluedMap<String, String> headers) {
         final StringBuilder builder = new StringBuilder();
         final List<String> headerNames = new ArrayList<>(headers.keySet());
         Collections.sort(headerNames);
@@ -61,7 +61,7 @@ public class HttpRequestResponseHeadersLogger {
             final List<String> values = headers.get(name);
             builder.append(name)
                 .append(": ")
-                .append(String.join(", ", values))
+                .append(HttpHeaderMasker.mask(name, String.join(", ", values), passwordMasker))
                 .append('\n');
         }
 

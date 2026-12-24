@@ -32,7 +32,6 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import static io.github.jframe.util.constants.Constants.Headers.*;
 import static org.springframework.http.HttpStatus.*;
 
 /**
@@ -73,10 +72,7 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
     )
     public ResponseEntity<ErrorResponseResource> handleHttpException(final HttpException exception, final WebRequest request) {
         final HttpStatus status = HttpStatus.valueOf(exception.getHttpStatus().getStatusCode());
-        return ResponseEntity
-            .status(status)
-            .contentType(mediaType(request))
-            .body(errorResponseEntityBuilder.buildErrorResponseBody(exception, status, request));
+        return respond(exception, status, request);
     }
 
     /**
@@ -87,6 +83,7 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
      * <li>{@code X-RateLimit-Limit} - Maximum requests allowed</li>
      * <li>{@code X-RateLimit-Remaining} - Requests remaining in current window</li>
      * <li>{@code X-RateLimit-Reset} - When the rate limit resets (ISO 8601 format)</li>
+     * <li>{@code Retry-After} - Seconds until the rate limit resets</li>
      * </ul>
      *
      * @param exception the exception
@@ -105,18 +102,7 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
     )
     public ResponseEntity<RateLimitErrorResponseResource> handleRateLimitExceeded(final RateLimitExceededException exception,
         final WebRequest request) {
-        final HttpHeaders headers = new HttpHeaders();
-        headers.add(X_RATELIMIT_LIMIT, String.valueOf(exception.getLimit()));
-        headers.add(X_RATELIMIT_REMAINING, String.valueOf(exception.getRemaining()));
-        if (exception.getResetDate() != null) {
-            headers.add(X_RATELIMIT_RESET, exception.getResetDate().toString());
-        }
-
-        return ResponseEntity
-            .status(TOO_MANY_REQUESTS)
-            .headers(headers)
-            .contentType(mediaType(request))
-            .body(errorResponseEntityBuilder.buildErrorResponseBody(exception, TOO_MANY_REQUESTS, request));
+        return respond(exception, TOO_MANY_REQUESTS, RateLimitHeaders.of(exception), request);
     }
 
     /**
@@ -132,10 +118,7 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<ValidationErrorResponseResource> handleJframeValidation(
         final ValidationException exception, final WebRequest request) {
-        return ResponseEntity
-            .status(BAD_REQUEST)
-            .contentType(mediaType(request))
-            .body(errorResponseEntityBuilder.buildErrorResponseBody(exception, BAD_REQUEST, request));
+        return respond(exception, BAD_REQUEST, request);
     }
 
     /**
@@ -156,15 +139,11 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
         )
     )
     public ResponseEntity<ErrorResponseResource> handleAuthentication(final AuthenticationException exception, final WebRequest request) {
-        return ResponseEntity
-            .status(UNAUTHORIZED)
-            .contentType(mediaType(request))
-            .body(errorResponseEntityBuilder.buildErrorResponseBody(exception, UNAUTHORIZED, request));
+        return respond(exception, UNAUTHORIZED, request);
     }
 
     /**
      * Handles {@code AccessDeniedException} errors.
-     * <p>
      *
      * @param exception the exception
      * @param request   the current request
@@ -181,10 +160,7 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
         )
     )
     public ResponseEntity<ErrorResponseResource> handleAccessDenied(final AccessDeniedException exception, final WebRequest request) {
-        return ResponseEntity
-            .status(FORBIDDEN)
-            .contentType(mediaType(request))
-            .body(errorResponseEntityBuilder.buildErrorResponseBody(exception, FORBIDDEN, request));
+        return respond(exception, FORBIDDEN, request);
     }
 
     /**
@@ -206,10 +182,7 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
     )
     public ResponseEntity<ErrorResponseResource> handleThrowable(final Throwable throwable, final WebRequest request) {
         log.error(throwable.getMessage(), throwable);
-        return ResponseEntity
-            .status(INTERNAL_SERVER_ERROR)
-            .contentType(mediaType(request))
-            .body(errorResponseEntityBuilder.buildErrorResponseBody(throwable, INTERNAL_SERVER_ERROR, request));
+        return respond(throwable, INTERNAL_SERVER_ERROR, request);
     }
 
     /**
@@ -270,6 +243,20 @@ public class JFrameResponseEntityExceptionHandler extends ResponseEntityExceptio
             .headers(headers)
             .contentType(mediaType(request))
             .body(errorResponseEntityBuilder.buildErrorResponseBody(exception, httpStatus, request));
+    }
+
+    private <T extends ErrorResponseResource> ResponseEntity<T> respond(final Throwable throwable, final HttpStatus status,
+        final WebRequest request) {
+        return respond(throwable, status, HttpHeaders.EMPTY, request);
+    }
+
+    private <T extends ErrorResponseResource> ResponseEntity<T> respond(final Throwable throwable, final HttpStatus status,
+        final HttpHeaders headers, final WebRequest request) {
+        return ResponseEntity
+            .status(status)
+            .headers(headers)
+            .contentType(mediaType(request))
+            .body(errorResponseEntityBuilder.buildErrorResponseBody(throwable, status, request));
     }
 
     /** Problem Details or plain JSON, per the request's {@code Accept} header. */

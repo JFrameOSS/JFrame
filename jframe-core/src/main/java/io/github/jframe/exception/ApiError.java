@@ -1,7 +1,6 @@
 package io.github.jframe.exception;
 
 import java.io.Serializable;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Interface that defines an API error of the application.
@@ -19,5 +18,5 @@ public interface ApiError extends Serializable {
     String getReason();
 
     /** Returns the HTTP status associated with this error. */
-    Response.Status getHttpStatus();
+    ApiStatus getHttpStatus();
 }

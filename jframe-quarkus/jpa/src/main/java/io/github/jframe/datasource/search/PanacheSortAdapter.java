@@ -19,19 +19,6 @@ public final class PanacheSortAdapter {
     }
 
     /**
-     * Converts a direction string ("ASC"/"asc" or "DESC"/"desc") to a Panache {@link Sort.Direction}.
-     *
-     * @param direction the direction string, case-insensitive
-     * @return {@link Sort.Direction#Ascending} or {@link Sort.Direction#Descending}
-     */
-    private static Sort.Direction toDirection(final String direction) {
-        if (DESCENDING.equalsIgnoreCase(direction)) {
-            return Sort.Direction.Descending;
-        }
-        return Sort.Direction.Ascending;
-    }
-
-    /**
      * Converts a list of {@link SortableColumn} entries to a Panache {@link Sort}.
      *
      * <p>Returns {@code null} when {@code columns} is {@code null}.
@@ -45,22 +32,14 @@ public final class PanacheSortAdapter {
         if (columns == null) {
             return null;
         }
-        return buildSort(columns);
-    }
-
-    private static Sort buildSort(final List<SortableColumn> columns) {
-        if (columns.isEmpty()) {
-            return Sort.empty();
-        }
-
-        final SortableColumn first = columns.get(0);
-        Sort sort = Sort.by(first.getName(), toDirection(first.getDirection()));
-
-        for (int i = 1; i < columns.size(); i++) {
-            final SortableColumn column = columns.get(i);
+        Sort sort = Sort.empty();
+        for (final SortableColumn column : columns) {
             sort = sort.and(column.getName(), toDirection(column.getDirection()));
         }
-
         return sort;
+    }
+
+    private static Sort.Direction toDirection(final String direction) {
+        return DESCENDING.equalsIgnoreCase(direction) ? Sort.Direction.Descending : Sort.Direction.Ascending;
     }
 }

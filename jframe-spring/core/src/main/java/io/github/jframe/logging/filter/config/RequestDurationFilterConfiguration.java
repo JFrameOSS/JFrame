@@ -14,45 +14,9 @@ import static io.github.jframe.autoconfigure.properties.LoggingProperties.CONFIG
 import static io.github.jframe.logging.filter.FilterRegistrator.register;
 
 /**
- * Configuration class for the {@link RequestDurationFilter}.
+ * Registers the {@link RequestDurationFilter}.
  *
- * <p>This configuration enables automatic measurement and logging of HTTP request processing durations.
- * The filter captures the start and end time of each request and calculates the total processing time,
- * making it available via SLF4J MDC (Mapped Diagnostic Context) for inclusion in log entries.
- *
- * <p>Request duration tracking is essential for:
- * <ul>
- * <li>Performance monitoring and optimization</li>
- * <li>Identifying slow endpoints and bottlenecks</li>
- * <li>Service Level Agreement (SLA) compliance verification</li>
- * <li>Alerting on response time degradation</li>
- * <li>Production troubleshooting and performance analysis</li>
- * </ul>
- *
- * <h2>Configuration Properties</h2>
- * <p>The filter can be configured using the following properties:
- * <ul>
- * <li>{@code jframe.logging.filters.request-duration.enabled} - Enable/disable the filter
- * (default: true)</li>
- * <li>{@code jframe.logging.filters.request-duration.order} - Filter execution order (default: -600)</li>
- * </ul>
- *
- * <h2>Configuration Example</h2>
- * <pre>
- * jframe:
- * logging:
- * filters:
- * request-duration:
- * enabled: true
- * order: -600
- * </pre>
- *
- * <p><strong>Note:</strong> The filter uses a {@link FilterVoter} to determine whether duration tracking
- * should be applied to a specific request. This allows for selective filtering based on paths,
- * content types, or other request characteristics.
- *
- * @see RequestDurationFilter
- * @see FilterVoter
+ * <p>Enabled by default; {@code jframe.logging.filters.request-duration.order} defaults to -600.
  */
 @Slf4j
 @Configuration

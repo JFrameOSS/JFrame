@@ -3,33 +3,26 @@ package io.github.jframe.tracing.enricher;
 import io.github.jframe.exception.enricher.ErrorResponseEnricher;
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import io.github.jframe.security.AuthenticationConstants;
+import io.github.jframe.tracing.SpanExceptionRecorder;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
 import io.quarkus.arc.properties.IfBuildProperty;
 
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.core.MediaType;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.*;
 
 /**
- * CDI enricher that augments error responses with OpenTelemetry trace and span IDs,
- * and enriches the current span with error details and HTTP request metadata.
+ * Adds trace and span IDs to error responses and records the error on the current span.
  *
- * <p>When the current span is recording, this enricher:
- * <ul>
- * <li>Sets the {@code traceId} and {@code spanId} fields on the error response resource</li>
- * <li>Marks the span status as {@link StatusCode#ERROR} and records the exception via
- * {@code span.recordException()}</li>
- * <li>Attaches HTTP metadata attributes (URI, method, status code, content type, etc.)</li>
- * <li>Attaches correlation IDs from MDC (transaction ID, request ID)</li>
- * <li>Attaches the authenticated subject from the security context</li>
- * </ul>
- *
- * <p>If the current span is not recording (e.g. no tracing backend configured), no enrichment
- * is performed and the method returns immediately.
+ * <p>Does nothing when the span is not recording.
  */
 @IfBuildProperty(
     name = "jframe.exception.enabled",
@@ -39,6 +32,9 @@ import static io.github.jframe.logging.ecs.EcsFieldNames.*;
 @Priority(ErrorResponseEnricher.BUILT_IN_PRIORITY)
 @ApplicationScoped
 public class TracingEnricher implements ErrorResponseEnricher {
+
+    @Inject
+    private PasswordMasker passwordMasker;
 
     /**
      * No-arg constructor required by CDI.
@@ -62,26 +58,26 @@ public class TracingEnricher implements ErrorResponseEnricher {
         resource.setTraceId(currentSpan.getSpanContext().getTraceId());
         resource.setSpanId(currentSpan.getSpanContext().getSpanId());
 
-        currentSpan.recordException(throwable);
+        SpanExceptionRecorder.recordException(currentSpan, throwable, passwordMasker);
         currentSpan.setStatus(StatusCode.ERROR);
         currentSpan.setAttribute(SPAN_HTTP_REMOTE_USER.getKey(), EcsFields.getOrDefault(USER_NAME, AuthenticationConstants.ANONYMOUS));
-        final String txId = EcsFields.get(TX_ID);
-        if (txId != null && !txId.isBlank()) {
-            currentSpan.setAttribute(SPAN_HTTP_TRANSACTION_ID.getKey(), txId);
-        }
-        final String requestId = EcsFields.get(REQUEST_ID);
-        if (requestId != null && !requestId.isBlank()) {
-            currentSpan.setAttribute(SPAN_HTTP_REQUEST_ID.getKey(), requestId);
-        }
+        setAttributeIfPresent(currentSpan, SPAN_HTTP_TRANSACTION_ID.getKey(), EcsFields.get(TX_ID));
+        setAttributeIfPresent(currentSpan, SPAN_HTTP_REQUEST_ID.getKey(), EcsFields.get(REQUEST_ID));
         currentSpan.setAttribute(SPAN_HTTP_URI.getKey(), requestContext.getUriInfo().getRequestUri().getPath());
-        final String query = requestContext.getUriInfo().getRequestUri().getQuery();
+        final String query = HttpUriMasker.maskQuery(requestContext.getUriInfo().getRequestUri().getRawQuery(), passwordMasker);
         currentSpan.setAttribute(SPAN_HTTP_QUERY.getKey(), query != null ? query : "");
         currentSpan.setAttribute(SPAN_HTTP_METHOD.getKey(), requestContext.getMethod());
         currentSpan.setAttribute(SPAN_HTTP_STATUS_CODE.getKey(), statusCode);
-        final jakarta.ws.rs.core.MediaType mediaType = requestContext.getMediaType();
+        final MediaType mediaType = requestContext.getMediaType();
         if (mediaType != null) {
             currentSpan.setAttribute(SPAN_HTTP_CONTENT_TYPE.getKey(), mediaType.getType() + "/" + mediaType.getSubtype());
         }
         currentSpan.setAttribute(SPAN_HTTP_CONTENT_LENGTH.getKey(), requestContext.getLength());
+    }
+
+    private static void setAttributeIfPresent(final Span span, final String key, final String value) {
+        if (value != null && !value.isBlank()) {
+            span.setAttribute(key, value);
+        }
     }
 }

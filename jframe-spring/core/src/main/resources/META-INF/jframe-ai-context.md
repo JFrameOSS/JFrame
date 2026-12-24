@@ -6,9 +6,9 @@
 
 `CoreAutoConfiguration` — registered via `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
 
-- Imports `FilterConfiguration`, `JacksonConfig`
+- Imports `JacksonConfig`, `CorePackageLogger`, `ExceptionConfiguration`, `LoggingConfiguration` (which imports `FilterConfiguration`)
 - Enables `ApplicationProperties`, `LoggingProperties`
-- Component-scans `io.github.jframe.*`
+- Component-scans `io.github.jframe.util.mapper` only
 - Loads defaults from `classpath:jframe-properties.yml`
 
 ## Configuration Properties
@@ -27,8 +27,8 @@
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `disabled` | boolean | `false` | Disable all JFrame logging |
-| `responseLength` | int | `-1` | Max response body chars (-1 = unlimited) |
+| `disabled` | boolean | `false` | No effect on Spring; use the filter toggles |
+| `responseLength` | int | `-1` | Body length limit for logs (-1 = unlimited): bytes for server responses, characters for request and outbound client bodies |
 | `bodyExcludedContentTypes` | List | `multipart/form-data` | Content types to exclude body |
 | `excludePaths` | List | `/actuator/*` | Paths to exclude from logging |
 | `fieldsToMask` | List | `password, keyPassphrase, client_secret, secret` | Sensitive field names |
@@ -36,17 +36,18 @@
 
 ## Servlet Filters
 
-All extend `AbstractGenericFilter` (extends `OncePerRequestFilter`). Toggle with `jframe.logging.filters.{name}.enabled`.
+`spring-core` filters extend `AbstractGenericFilter` (extends `OncePerRequestFilter`). Set `jframe.logging.filters.{name}.enabled` and `.order`. Lower order runs earlier.
 
-The `RequestResponseLogFilter` and `RequestDurationFilter` short-circuit when DEBUG logging is disabled, avoiding body buffering overhead in production. Both output at DEBUG level; enable DEBUG on filter loggers to see output.
+Request, response and duration logs are written at DEBUG. Request/response logging is skipped when DEBUG is off. Loggers: `io.github.jframe.logging.logger.DefaultRequestResponseLogger`, `io.github.jframe.logging.filter.type.RequestDurationFilter`.
 
-| Filter | Default Order | MDC Fields | Purpose |
-|--------|--------------|------------|---------|
-| `RequestDurationFilter` | -17500 | `event.duration`, `transaction.duration` | Measures request duration (enabled by default) |
-| `RequestResponseLogFilter` | -950 | `event.category`, request/response fields | Logs HTTP request/response (enabled by default) |
-| `TransactionIdFilter` | -500 | `transaction.id` | Reads/generates TX-ID from header (opt-in) |
-| `RequestIdFilter` | -400 | `request.id` | Generates unique request ID (opt-in) |
-| `UserIdentityFilter` | -100 | `user.name` | Captures authenticated user identity (enabled by default) |
+| Filter | `{name}` | Enabled | Order | MDC Fields | Purpose |
+|--------|----------|---------|-------|------------|---------|
+| `RequestIdFilter` | `request-id` | `false` | -900 | `request.id` | Generates a request ID |
+| `TransactionIdFilter` | `transaction-id` | `false` | -800 | `transaction.id` | Reads or generates a transaction ID |
+| `RequestResponseLogFilter` | `request-response` | `true` | -700 | request/response fields | Logs HTTP request/response |
+| `RequestDurationFilter` | `request-duration` | `true` | -600 | `transaction.duration.ms`, `event.duration` | Measures request duration |
+
+`UserIdentityFilter` (order 100) is in `jframe-spring-otlp`.
 
 ## Global Exception Handling
 
@@ -55,7 +56,7 @@ The `RequestResponseLogFilter` and `RequestDurationFilter` short-circuit when DE
 | Exception | Status | Response Type |
 |-----------|--------|---------------|
 | `HttpException` | Varies | `ErrorResponseResource` |
-| `RateLimitExceededException` | 429 | `RateLimitErrorResponseResource` + X-RateLimit-* headers |
+| `RateLimitExceededException` | 429 | `RateLimitErrorResponseResource` + X-RateLimit-* and `Retry-After` headers |
 | `ValidationException` | 400 | `ValidationErrorResponseResource` |
 | `AuthenticationException` | 401 | `ErrorResponseResource` |
 | `AccessDeniedException` | 403 | `ErrorResponseResource` |
@@ -67,9 +68,11 @@ The `RequestResponseLogFilter` and `RequestDurationFilter` short-circuit when DE
 
 **Enrichers** — `ErrorResponseEnricher` beans, ordered by `@Order` (built-ins at `ErrorResponseEnricher.BUILT_IN_ORDER`): ErrorCode, TransactionId, RateLimit, MethodArgumentNotValid, ValidationError (+ Tracing with spring-otlp).
 
+`Retry-After` is whole seconds (rounded up, minimum 1), only with a reset date. `ErrorResponseWriter` (filters) sends the same `X-RateLimit-Limit`/`-Remaining`/`-Reset` and `Retry-After`; `-Reset` and `Retry-After` only with a reset date. Its body has `limit`, `remaining`, `resetDate`, also without an application context.
+
 ## Outbound HTTP Logging
 
-`LoggingClientHttpRequestInterceptor` — `ClientHttpRequestInterceptor` for RestTemplate/WebClient.
+`LoggingClientHttpRequestInterceptor` — `ClientHttpRequestInterceptor` for RestTemplate/RestClient.
 
 ```java
 @Bean
@@ -80,7 +83,7 @@ public RestTemplate restTemplate(LoggingClientHttpRequestInterceptor interceptor
 }
 ```
 
-Logs request/response bodies, headers. Tags MDC with `CALL_STATUS` (SUCCESS/TIMEOUT/FAILURE).
+Logs request/response bodies, headers. Tags MDC with `CALL_STATUS` (SUCCESS/TIMEOUT/FAILURE). Sensitive headers and URL secrets are masked.
 
 ## Scheduled Task Support
 
@@ -96,6 +99,7 @@ Logs request/response bodies, headers. Tags MDC with `CALL_STATUS` (SUCCESS/TIME
 ## Request-Scoped Cache
 
 ```java
+// io.github.jframe.cache.RequestScopedCache lives in jframe-core. Declare the scope yourself.
 @Component @RequestScope
 public class UserCache extends RequestScopedCache<Long, User> {
     @Override protected Long getId(User entity) { return entity.getId(); }
@@ -106,7 +110,7 @@ public class UserCache extends RequestScopedCache<Long, User> {
 
 ## Utilities
 
-- `ResourceLoaderUtil` — `getResourceFile(path)`, `getResourceAsString(path)`, `getResource(path)`
+- `ResourceLoaderUtil` — `getResourceFile(path)`, `getResourceAsString(path)`, `getResource(path)`; also accepts `file:` and other URLs, so never pass user input
 - `AmountUtils` — null-safe `BigDecimal` normalization guaranteeing minimum scale of two
 - `UuidMapper` — MapStruct mapper for UUID to String conversion
 - `AmountMapper` — MapStruct mapper for BigDecimal normalization

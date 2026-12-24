@@ -29,7 +29,7 @@ import static org.mockito.Mockito.when;
 @DisplayName("Unit Test - HttpRequestResponseHeadersLogger")
 public class HttpRequestResponseHeadersLoggerTest extends UnitTest {
 
-    /** Real PasswordMasker that masks the "password" field. */
+    /** Real PasswordMasker that masks the "password" and "secret" fields. */
     private PasswordMasker passwordMasker;
 
     @Mock
@@ -43,7 +43,7 @@ public class HttpRequestResponseHeadersLoggerTest extends UnitTest {
     @BeforeEach
     @Override
     public void setUp() {
-        passwordMasker = new PasswordMasker(List.of("password"));
+        passwordMasker = new PasswordMasker(List.of("password", "secret"));
         headersLogger = new HttpRequestResponseHeadersLogger(passwordMasker);
     }
 
@@ -149,6 +149,36 @@ public class HttpRequestResponseHeadersLoggerTest extends UnitTest {
         assertThat(result, containsString("content-type: application/json"));
     }
 
+    @Test
+    @DisplayName("Should mask only sensitive request headers")
+    public void shouldMaskOnlySensitiveRequestHeaders() {
+        // Given: A request context with credential, configured and ordinary headers
+        final MultivaluedHashMap<String, String> headers = new MultivaluedHashMap<>();
+        headers.add("X-Shared-Secret", "abc");
+        headers.add("X-Info", "user=admin&password=hunter2");
+        headers.add("Cookie", "SESSION=abc");
+        headers.add("Authorization", "Bearer abc");
+        headers.add("Accept", "application/json");
+        when(requestContext.getHeaders()).thenReturn(headers);
+
+        // When: Extracting request headers
+        final String result = headersLogger.getRequestHeaders(requestContext);
+
+        // Then: Only the sensitive values are masked
+        assertThat(
+            result,
+            is(
+                equalTo(
+                    "Accept: application/json\n"
+                        + "Authorization: ***\n"
+                        + "Cookie: ***\n"
+                        + "X-Info: user=admin&password=***\n"
+                        + "X-Shared-Secret: ***\n"
+                )
+            )
+        );
+    }
+
     // ---------------------------------------------------------------------------
     // getResponseHeaders
     // ---------------------------------------------------------------------------
@@ -192,17 +222,17 @@ public class HttpRequestResponseHeadersLoggerTest extends UnitTest {
     @Test
     @DisplayName("Should join multi-valued response headers with comma separator")
     public void shouldJoinMultiValuedResponseHeadersWithCommaSeparator() {
-        // Given: A response context with a Set-Cookie header having multiple values
+        // Given: A response context with a Cache-Control header having multiple values
         final MultivaluedHashMap<String, String> headers = new MultivaluedHashMap<>();
-        headers.add("Set-Cookie", "session=abc");
-        headers.add("Set-Cookie", "lang=en");
+        headers.add("Cache-Control", "no-cache");
+        headers.add("Cache-Control", "no-store");
         when(responseContext.getStringHeaders()).thenReturn(headers);
 
         // When: Extracting response headers
         final String result = headersLogger.getResponseHeaders(responseContext);
 
-        // Then: Multiple cookie values are joined with ", " on one line
-        assertThat(result, containsString("Set-Cookie: session=abc, lang=en"));
+        // Then: Multiple values are joined with ", " on one line
+        assertThat(result, containsString("Cache-Control: no-cache, no-store"));
     }
 
     @Test
@@ -232,5 +262,36 @@ public class HttpRequestResponseHeadersLoggerTest extends UnitTest {
 
         // Then: The password value is masked in the output
         assertThat(result, containsString("password=***"));
+    }
+
+    @Test
+    @DisplayName("Should mask only sensitive response headers")
+    public void shouldMaskOnlySensitiveResponseHeaders() {
+        // Given: A response context with credential, configured and ordinary headers
+        final MultivaluedHashMap<String, String> headers = new MultivaluedHashMap<>();
+        headers.add("X-Shared-Secret", "abc");
+        headers.add("X-Info", "user=admin&password=hunter2");
+        headers.add("Set-Cookie", "SESSION=abc; HttpOnly");
+        headers.add("Set-Cookie", "REMEMBER=def");
+        headers.add("Authorization", "Bearer abc");
+        headers.add("Cache-Control", "no-cache");
+        when(responseContext.getStringHeaders()).thenReturn(headers);
+
+        // When: Extracting response headers
+        final String result = headersLogger.getResponseHeaders(responseContext);
+
+        // Then: Only the sensitive values are masked
+        assertThat(
+            result,
+            is(
+                equalTo(
+                    "Authorization: ***\n"
+                        + "Cache-Control: no-cache\n"
+                        + "Set-Cookie: ***\n"
+                        + "X-Info: user=admin&password=***\n"
+                        + "X-Shared-Secret: ***\n"
+                )
+            )
+        );
     }
 }

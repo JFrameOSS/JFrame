@@ -4,6 +4,7 @@ import io.github.jframe.logging.LoggingConfig;
 import io.github.jframe.logging.filter.FilterConfig;
 import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.jframe.logging.util.HttpHeaderMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
@@ -68,7 +69,7 @@ public class OutboundLoggingFilter implements ClientRequestFilter, ClientRespons
         final boolean enabled = isLoggingEnabled(uri);
         requestContext.setProperty(PROPERTY_KEY, enabled);
         if (enabled) {
-            log.debug("[EXTERNAL] Outbound request is: {} {} {}", method, uri, mask(headers));
+            log.debug("[EXTERNAL] Outbound request is: {} {} {}", method, HttpUriMasker.mask(uri, passwordMasker), mask(headers));
         }
     }
 
@@ -78,7 +79,7 @@ public class OutboundLoggingFilter implements ClientRequestFilter, ClientRespons
         if (!filterConfig.outboundLogging().enabled()) {
             return;
         }
-        if (isLoggingConfiguredAsEnabled() && Boolean.TRUE.equals(requestContext.getProperty(PROPERTY_KEY))) {
+        if (Boolean.TRUE.equals(requestContext.getProperty(PROPERTY_KEY))) {
             log.debug(
                 "[EXTERNAL] Incoming response is: {} {}",
                 responseContext.getStatus(),
@@ -103,13 +104,7 @@ public class OutboundLoggingFilter implements ClientRequestFilter, ClientRespons
     }
 
     private boolean isLoggingEnabled(final URI uri) {
-        final boolean disabled = loggingConfig.disabled();
-        final boolean excluded = isExcludedPath(uri.getPath());
-        return !disabled && !excluded;
-    }
-
-    private boolean isLoggingConfiguredAsEnabled() {
-        return !loggingConfig.disabled() && loggingConfig.excludePaths() != null;
+        return !loggingConfig.disabled() && !isExcludedPath(uri.getPath());
     }
 
     private boolean isExcludedPath(final String path) {

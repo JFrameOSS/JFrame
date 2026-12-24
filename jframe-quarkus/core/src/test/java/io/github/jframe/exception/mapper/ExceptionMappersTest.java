@@ -1,27 +1,27 @@
 package io.github.jframe.exception.mapper;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.core.BadRequestException;
 import io.github.jframe.exception.core.RateLimitExceededException;
 import io.github.jframe.exception.core.ValidationException;
-import io.github.jframe.exception.page.InvalidPageException;
-import io.github.jframe.exception.search.InvalidSearchException;
-import io.github.jframe.exception.sort.InvalidSortException;
 import io.github.jframe.validation.ValidationError;
 import io.github.jframe.validation.ValidationResult;
 import io.github.support.UnitTest;
 import io.github.support.fixtures.TestApiError;
 
 import java.time.OffsetDateTime;
-import java.util.List;
 import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.both;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.notNullValue;
 
 /**
@@ -96,7 +96,7 @@ public class ExceptionMappersTest extends UnitTest {
     public void shouldMapHttpExceptionWithErrorCodeToDynamicStatus() {
         // Given: An HttpException constructed from an ApiError with CONFLICT status
         final HttpExceptionMapper mapper = new HttpExceptionMapper();
-        final HttpException exception = new HttpException(new TestApiError("ERR_001", "test", Response.Status.CONFLICT));
+        final HttpException exception = new HttpException(new TestApiError("ERR_001", "test", ApiStatus.CONFLICT));
 
         // When: Mapping the exception
         final Response response = mapper.toResponse(exception);
@@ -186,7 +186,22 @@ public class ExceptionMappersTest extends UnitTest {
     }
 
     @Test
-    @DisplayName("Should not include X-RateLimit-Reset header when resetDate is null")
+    @DisplayName("Should include Retry-After header with the seconds until the reset date")
+    public void shouldIncludeRetryAfterHeaderWithSecondsUntilResetDate() {
+        // Given: An exception that resets in one minute
+        final RateLimitExceededException exception = new RateLimitExceededException(50, 0, OffsetDateTime.now().plusMinutes(1));
+
+        // When: Mapping the exception
+        final Response response = new RateLimitExceededExceptionMapper().toResponse(exception);
+
+        // Then: Retry-After holds the remaining seconds
+        final String retryAfter = response.getHeaderString("Retry-After");
+        assertThat(retryAfter, is(notNullValue()));
+        assertThat(Long.parseLong(retryAfter), is(both(greaterThan(30L)).and(lessThanOrEqualTo(60L))));
+    }
+
+    @Test
+    @DisplayName("Should not include X-RateLimit-Reset and Retry-After headers when resetDate is null")
     public void shouldNotIncludeResetHeaderWhenResetDateIsNull() {
         // Given: A RateLimitExceededExceptionMapper with null reset date
         final RateLimitExceededExceptionMapper mapper = new RateLimitExceededExceptionMapper();
@@ -195,75 +210,10 @@ public class ExceptionMappersTest extends UnitTest {
         // When: Mapping the exception
         final Response response = mapper.toResponse(exception);
 
-        // Then: X-RateLimit-Reset header is absent
+        // Then: Both headers are absent
         assertThat(response.getStatus(), is(equalTo(429)));
         assertThat(response.getHeaderString("X-RateLimit-Reset"), is(equalTo(null)));
-    }
-
-    // -------------------------------------------------------------------------
-    // InvalidSortExceptionMapper
-    // -------------------------------------------------------------------------
-
-    @Test
-    @DisplayName("Should map InvalidSortException to BAD_REQUEST status")
-    public void shouldMapInvalidSortExceptionToBadRequestStatus() {
-        // Given
-        final InvalidSortExceptionMapper mapper = new InvalidSortExceptionMapper();
-        final var ex = new InvalidSortException("badField", List.of("name", "createdAt"));
-
-        // When
-        final Response response = mapper.toResponse(ex);
-
-        // Then
-        assertThat(response.getStatus(), is(equalTo(Response.Status.BAD_REQUEST.getStatusCode())));
-    }
-
-    @Test
-    @DisplayName("Should include a non-null response body for InvalidSortException")
-    public void shouldIncludeNonNullBodyForInvalidSortException() {
-        // Given
-        final InvalidSortExceptionMapper mapper = new InvalidSortExceptionMapper();
-        final var ex = new InvalidSortException("unknownField", List.of("id", "name"));
-
-        // When
-        final Response response = mapper.toResponse(ex);
-
-        // Then: entity is present (CDI not wired in unit test — falls back to ErrorResponseResource)
-        assertThat(response.getEntity(), is(notNullValue()));
-    }
-
-    // -------------------------------------------------------------------------
-    // InvalidSearchExceptionMapper / InvalidPageExceptionMapper
-    // -------------------------------------------------------------------------
-
-    @Test
-    @DisplayName("Should map InvalidSearchException to BAD_REQUEST with body")
-    public void shouldMapInvalidSearchExceptionToBadRequestWithBody() {
-        // Given: An InvalidSearchException
-        final InvalidSearchExceptionMapper mapper = new InvalidSearchExceptionMapper();
-        final InvalidSearchException exception = new InvalidSearchException("age", "abc", List.of("age"));
-
-        // When: Mapping
-        final Response response = mapper.toResponse(exception);
-
-        // Then: 400 with a body
-        assertThat(response.getStatus(), is(equalTo(Response.Status.BAD_REQUEST.getStatusCode())));
-        assertThat(response.getEntity(), is(notNullValue()));
-    }
-
-    @Test
-    @DisplayName("Should map InvalidPageException to BAD_REQUEST with body")
-    public void shouldMapInvalidPageExceptionToBadRequestWithBody() {
-        // Given: An InvalidPageException
-        final InvalidPageExceptionMapper mapper = new InvalidPageExceptionMapper();
-        final InvalidPageException exception = new InvalidPageException("pageNumber", -5);
-
-        // When: Mapping
-        final Response response = mapper.toResponse(exception);
-
-        // Then: 400 with a body
-        assertThat(response.getStatus(), is(equalTo(Response.Status.BAD_REQUEST.getStatusCode())));
-        assertThat(response.getEntity(), is(notNullValue()));
+        assertThat(response.getHeaderString("Retry-After"), is(equalTo(null)));
     }
 
     // -------------------------------------------------------------------------

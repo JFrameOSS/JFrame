@@ -1,8 +1,11 @@
 package io.github.jframe.datasource.search.model;
 
+import io.github.jframe.datasource.search.SearchFilter;
 import io.github.jframe.datasource.search.SearchType;
 import io.github.jframe.datasource.search.fields.BooleanField;
+import io.github.jframe.datasource.search.fields.CustomField;
 import io.github.jframe.datasource.search.fields.DateField;
+import io.github.jframe.datasource.search.fields.DecimalField;
 import io.github.jframe.datasource.search.fields.EnumField;
 import io.github.jframe.datasource.search.fields.FuzzyTextField;
 import io.github.jframe.datasource.search.fields.InvalidFieldValueException;
@@ -15,6 +18,7 @@ import io.github.jframe.datasource.search.fields.NullCheckField;
 import io.github.jframe.datasource.search.fields.NumericField;
 import io.github.jframe.datasource.search.fields.NumericRangeField;
 import io.github.jframe.datasource.search.fields.TextField;
+import io.github.jframe.datasource.search.fields.UuidField;
 import io.github.jframe.datasource.search.model.input.SearchInput;
 import io.github.jframe.datasource.search.model.input.SortableColumn;
 import io.github.jframe.datasource.search.model.input.SortablePageInput;
@@ -22,6 +26,7 @@ import io.github.jframe.datasource.search.model.resource.AppliedSort;
 import io.github.jframe.exception.page.InvalidPageException;
 import io.github.jframe.exception.search.InvalidSearchException;
 import io.github.jframe.exception.sort.InvalidSortException;
+import lombok.AccessLevel;
 import lombok.Getter;
 
 import java.util.ArrayList;
@@ -36,6 +41,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import jakarta.persistence.criteria.Predicate;
 
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import static java.util.Objects.nonNull;
 
@@ -45,7 +52,7 @@ import static java.util.Objects.nonNull;
  * <p>Maps frontend field names to database columns and defines search/sort behaviour.
  * Extend this class and register fields using the {@code addField} methods.
  *
- * <p>Thread-safe: uses concurrent collections.
+ * <p>Register fields during construction only; instances are then safe to share between threads.
  *
  * @see SearchType
  * @see SearchCriterium
@@ -56,7 +63,8 @@ import static java.util.Objects.nonNull;
         "ClassDataAbstractionCoupling",
         "ClassFanOutComplexity",
         "PMD.ExcessiveImports",
-        "PMD.GodClass"
+        "PMD.GodClass",
+        "PMD.TooManyMethods"
     }
 )
 public abstract class AbstractSearchMetaData {
@@ -69,7 +77,15 @@ public abstract class AbstractSearchMetaData {
     private final Map<String, List<String>> columnNames = new ConcurrentHashMap<>();
     private final List<String> sortableFields = new ArrayList<>();
     private final Map<String, Class<?>> enumClasses = new ConcurrentHashMap<>();
+    @Getter(AccessLevel.NONE)
     private final EnumMap<SearchType, SearchCriteriumFactory> factories = new EnumMap<>(SearchType.class);
+
+    @Getter(AccessLevel.NONE)
+    private final Map<String, SearchFilter> searchFilters = new ConcurrentHashMap<>();
+    @Getter(AccessLevel.NONE)
+    private final Set<String> ignoreMalformedFields = ConcurrentHashMap.newKeySet();
+    @Getter(AccessLevel.NONE)
+    private final Set<String> ignoreBlankFields = ConcurrentHashMap.newKeySet();
 
     /** Initialises default search criterium factories for each SearchType. */
     protected AbstractSearchMetaData() {
@@ -93,6 +109,9 @@ public abstract class AbstractSearchMetaData {
             SearchType.NUMERIC_RANGE,
             (c, i) -> new NumericRangeField(c.getFirst(), i.getFromNumericValue(), i.getToNumericValue())
         );
+        factories.put(SearchType.UUID, (c, i) -> new UuidField(c.getFirst(), i.getTextValue()));
+        factories.put(SearchType.DECIMAL, (c, i) -> new DecimalField(c.getFirst(), i.getTextValue()));
+        factories.put(SearchType.CUSTOM, (c, i) -> new CustomField(c.getFirst(), searchFilters.get(i.getFieldName()).parse(i)));
     }
 
     /**
@@ -246,6 +265,7 @@ public abstract class AbstractSearchMetaData {
      * @param column     database column name
      * @param searchType search type for this field
      * @param sortable   whether the field is sortable
+     * @throws IllegalArgumentException when the type is CUSTOM and the field has no filter
      */
     protected void addField(
         final String field,
@@ -267,6 +287,23 @@ public abstract class AbstractSearchMetaData {
         final String column,
         final boolean sortable) {
         addField(field, List.of(column), SearchType.NONE, sortable, true);
+    }
+
+    /**
+     * Register a field with its own filter.
+     *
+     * @param field    frontend field name
+     * @param column   database column name, used for sorting only
+     * @param filter   builds the filter from the search input
+     * @param sortable whether the field is sortable
+     */
+    protected void addField(
+        final String field,
+        final String column,
+        final SearchFilter filter,
+        final boolean sortable) {
+        searchFilters.put(field, filter);
+        addField(field, List.of(column), SearchType.CUSTOM, sortable, false);
     }
 
     /**
@@ -318,6 +355,7 @@ public abstract class AbstractSearchMetaData {
      * @param searchType     search type for this field
      * @param sortable       whether the field is sortable
      * @param isCustomSearch whether to skip factory-based search (custom search logic)
+     * @throws IllegalArgumentException when the type is CUSTOM and the field has no filter
      */
     protected void addField(
         final String field,
@@ -325,6 +363,11 @@ public abstract class AbstractSearchMetaData {
         final SearchType searchType,
         final boolean sortable,
         final boolean isCustomSearch) {
+        if (searchType == SearchType.CUSTOM && !searchFilters.containsKey(field)) {
+            throw new IllegalArgumentException(
+                "Field '" + field + "' is CUSTOM but has no filter; use addField(field, column, SearchFilter, sortable)"
+            );
+        }
         if (!isCustomSearch) {
             searchTypes.put(field, searchType);
         }
@@ -337,9 +380,33 @@ public abstract class AbstractSearchMetaData {
     }
 
     /**
+     * Skips the filter of these fields when the value is malformed.
+     *
+     * <p><b>Warning:</b> skipping a filter widens the results; malformed values are rejected by default.
+     *
+     * @param fields registered field names
+     * @throws IllegalArgumentException when a field is not registered
+     */
+    protected void ignoreMalformed(final String... fields) {
+        addRegistered(ignoreMalformedFields, fields);
+    }
+
+    /**
+     * Skips the filter of these fields when the input carries no value.
+     *
+     * <p><b>Warning:</b> skipping a filter widens the results; blank values are not skipped by default.
+     *
+     * @param fields registered field names
+     * @throws IllegalArgumentException when a field is not registered
+     */
+    protected void ignoreBlank(final String... fields) {
+        addRegistered(ignoreBlankFields, fields);
+    }
+
+    /**
      * Create a SearchCriterium for the given input.
      *
-     * @return the corresponding SearchCriterium, or {@code null} for custom-search fields
+     * @return the corresponding SearchCriterium, or {@code null} when no filter applies
      * @throws InvalidSearchException when the field is unknown or its value cannot be parsed
      */
     protected SearchCriterium getSearchCriterium(final SearchInput input) {
@@ -351,10 +418,30 @@ public abstract class AbstractSearchMetaData {
         }
 
         try {
-            return factories.getOrDefault(searchTypes.get(field), (c, i) -> null).create(columns, input);
+            final boolean skipped = ignoreBlankFields.contains(field) && isBlank(input);
+            return skipped ? null : factories.getOrDefault(searchTypes.get(field), (c, i) -> null).create(columns, input);
         } catch (final InvalidFieldValueException exception) {
-            throw new InvalidSearchException(field, exception.getRejectedValue(), getSearchableFields(), exception);
+            if (!ignoreMalformedFields.contains(field)) {
+                throw new InvalidSearchException(field, exception.getRejectedValue(), getSearchableFields(), exception);
+            }
+            return null;
         }
+    }
+
+    private void addRegistered(final Set<String> target, final String... fields) {
+        for (final String field : fields) {
+            if (!columnNames.containsKey(field)) {
+                throw new IllegalArgumentException("Field is not registered: " + field);
+            }
+            target.add(field);
+        }
+    }
+
+    private static boolean isBlank(final SearchInput input) {
+        final List<String> values = input.getTextValueList();
+        return StringUtils.isAllBlank(input.getTextValue(), input.getFromDateValue(), input.getToDateValue())
+            && (values == null || values.stream().allMatch(StringUtils::isBlank))
+            && ObjectUtils.allNull(input.getFromNumericValue(), input.getToNumericValue());
     }
 
     /** Normalises direction: ASC/DESC (case-insensitive) → uppercase; anything else → {@code null}. */
@@ -371,10 +458,7 @@ public abstract class AbstractSearchMetaData {
         final List<String> allowed = getAllowedSortFields();
         for (final SortableColumn col : columns) {
             final String field = col.getName();
-            if (field == null || field.isBlank() || !allowed.contains(field)) {
-                throw new InvalidSortException(field, allowed);
-            }
-            if (normaliseDirection(col.getDirection()) == null) {
+            if (field == null || field.isBlank() || !allowed.contains(field) || normaliseDirection(col.getDirection()) == null) {
                 throw new InvalidSortException(field, allowed);
             }
         }

@@ -149,6 +149,36 @@ public class OutboundLoggingFilterTest extends UnitTest {
         }
 
         @Test
+        @DisplayName("Should mask URL credentials in outbound request log")
+        public void shouldMaskUrlCredentialsInOutboundRequestLog() throws Exception {
+            // Given: A request URL with user info, a token and a harmless parameter
+            when(loggingConfig.disabled()).thenReturn(false);
+            when(loggingConfig.excludePaths()).thenReturn(List.of());
+            final ClientRequestContext requestContext = mock(ClientRequestContext.class);
+            when(requestContext.getUri())
+                .thenReturn(URI.create("https://user:secret-pass@api.example.com/api/orders?access_token=secret-token&page=2"));
+            when(requestContext.getMethod()).thenReturn("GET");
+            when(requestContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
+            final Logger logger = (Logger) LoggerFactory.getLogger(OutboundLoggingFilter.class);
+            final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.start();
+            logger.addAppender(appender);
+
+            // When: Filter processes the outbound request
+            try {
+                new OutboundLoggingFilter(loggingConfig, filterConfig, passwordMasker).filter(requestContext);
+            } finally {
+                logger.detachAppender(appender);
+            }
+
+            // Then: Only the credentials are removed from the logged URL
+            final String logged = appender.list.toString();
+            assertThat(logged, containsString("https://api.example.com/api/orders?access_token=***&page=2"));
+            assertThat(logged, not(containsString("secret-pass")));
+            assertThat(logged, not(containsString("secret-token")));
+        }
+
+        @Test
         @DisplayName("Should NOT log when path matches exclude pattern")
         public void shouldNotLogWhenPathMatchesExcludePattern() throws Exception {
             // Given: Logging is enabled but path matches an excluded pattern

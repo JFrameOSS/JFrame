@@ -216,9 +216,9 @@ public class AdminUserController {
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `resolveSort(SortablePageInput)` | `ResolvedSort` | **Preferred.** Validates sort and page (throws `InvalidSortException` / `InvalidPageException`), applies `defaultSort()` when empty, appends tiebreaker, returns `ResolvedSort` with pageable, `AppliedSort`, columns, and virtual flag. |
+| `resolveSort(SortablePageInput)` | `ResolvedSort` | **Preferred.** Validates sort and page (throws `InvalidSortException` / `InvalidPageException`), applies `defaultSort()` when empty, appends the tiebreaker to a non-empty sort, returns `ResolvedSort` with pageable, `AppliedSort`, columns, and virtual flag. |
 | `toPageable(SortablePageInput)` | `Pageable` | Delegates to `resolveSort()`. Throws `InvalidSortException` / `InvalidPageException` on invalid input. Falls back to `getDefaultPageSize()` when page size ≤ 0. |
-| `toSort(List<SortableColumn>)` | `Sort` | Strict: unknown field or invalid direction → `InvalidSortException`. Returns `Sort.unsorted()` for null/empty input after applying tiebreaker rules. |
+| `toSort(List<SortableColumn>)` | `Sort` | Strict: unknown field or invalid direction → `InvalidSortException`. Returns `Sort.unsorted()` for null/empty input, without a tiebreaker. |
 | `toSearchSpecification(SortablePageInput)` | `JpaSearchSpecification<T>` | Builds a specification from the input's search criteria. |
 | `toSearchSpecification(SortablePageInput, String, Object)` | `Specification<T>` | Same as above, ANDed with an equality predicate on the given field path. Supports nested paths (`"tenant.id"`). |
 | `getDefaultPageSize()` | `int` | Returns `20`. Override in subclass to change the default. Applied when `pageSize <= 0`. |
@@ -287,7 +287,7 @@ Always pass the specification from `toSearchSpecification(input)` together with 
 ResolvedSort resolved = metaData.resolveSort(input);
 Page<User> page = repo.findAll(spec, resolved.getPageable());
 PageResource<UserDto> resource = SpringPageAdapter.toPageResource(page, resolved.getAppliedSort());
-// resource.getAppliedSort() → { field, direction, isDefault }
+// resource.getAppliedSort() → { field, direction, defaultApplied }
 ```
 
 ### Overriding page size defaults
@@ -344,16 +344,19 @@ The client sends a `SortablePageInput` as JSON:
 | `MULTI_NUMERIC` | — | ✅ (parsed as integers) | — | — | — |
 | `NUMERIC_RANGE` | — | — | — | ✅ (both nullable) | — |
 | `NULL_CHECK` | ✅ (`true` = not null, `false` = null) | — | — | — | — |
+| `UUID` | ✅ (full 36 characters) | — | — | — | — |
+| `DECIMAL` | ✅ (plain notation) | — | — | — | — |
+| `CUSTOM` | Read by the filter | Read by the filter | Read by the filter | Read by the filter | Read by the filter |
 
 ### Inverse search
 
-Prefix any `textValue` with `!` to negate the predicate:
+Prefix `textValue` with `!` to negate a `TEXT`, `ENUM`, `NUMERIC`, `UUID` or `DECIMAL` predicate:
 
 ```json
 { "fieldName": "role", "textValue": "!DISABLED" }
 ```
 
-Generates `role != 'DISABLED'` instead of `role = 'DISABLED'`.
+Generates `role != 'DISABLED' OR role IS NULL` instead of `role = 'DISABLED'`.
 
 ## Response format
 
@@ -386,6 +389,49 @@ Generates `role != 'DISABLED'` instead of `role = 'DISABLED'`.
 | `NUMERIC_RANGE` | `>= ? AND/OR <= ?` | Numeric range (from/to, both nullable) |
 | `BOOLEAN` | `= ?` | Boolean flag |
 | `NULL_CHECK` | `IS NOT NULL` / `IS NULL` | Null check (`true` = not null) |
-| `DATE` | `>= ? AND <= ?` | Date range (from/to) |
+| `DATE` | `>= ? AND/OR <= ?` | Date range (from/to) |
 | `ENUM` | `= ?` | Single enum value |
 | `MULTI_ENUM` | `IN (?, ?, ...)` | Multiple enum values |
+| `UUID` | `= ?`; with `!`: `!= ? OR IS NULL` | UUID identifiers |
+| `DECIMAL` | `= ?`; with `!`: `!= ? OR IS NULL` | Decimal equality (amounts, rates) |
+| `CUSTOM` | Defined by your filter | See [Custom filters](#custom-filters) |
+
+`UUID` and `DECIMAL` use `textValue`, support the `!` prefix ("not equal or null") and accept dotted join paths. `UUID` needs the full 36 characters. `DECIMAL` is plain notation: optional sign, digits on both sides of any decimal point, no exponent.
+
+> **Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
+
+### Custom filters
+
+`addField(field, column, filter, sortable)` registers a field with its own `SearchFilter` (`SearchType.CUSTOM`). The column is used for sorting only.
+
+```java
+addField("name", "lastName", input -> {
+    final String value = input.getTextValue();
+    if (value == null || value.isBlank()) {
+        throw new InvalidFieldValueException("Missing name", value);
+    }
+    return (root, query, builder) -> builder.or(
+        builder.equal(root.get("firstName"), value),
+        builder.equal(root.get("lastName"), value));
+}, true);
+```
+
+- Throw `InvalidFieldValueException` for malformed values.
+- `parse` never returns `null`.
+- When `toPredicate` returns `null`, the filter is skipped, which widens the results.
+- Values captured by the predicate must be serialisable.
+- Registering `SearchType.CUSTOM` without a `SearchFilter` throws `IllegalArgumentException`.
+- A field registered without a filter or search type, `addField(field, column, sortable)`, is still silently ignored.
+
+### Skipping filters
+
+Malformed values are rejected by default. To skip the filter instead, call these after `addField` (unregistered fields throw `IllegalArgumentException`):
+
+```java
+ignoreMalformed("id", "amount"); // malformed value
+ignoreBlank("name");             // no value in the input
+```
+
+One bad entry in a list skips the whole filter.
+
+> **Warning:** skipping a filter widens the results. Never use these on fields that restrict access.

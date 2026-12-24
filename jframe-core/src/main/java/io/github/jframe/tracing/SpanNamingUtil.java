@@ -1,11 +1,6 @@
 package io.github.jframe.tracing;
 
-/**
- * Utility for generating consistent OpenTelemetry span names.
- *
- * <p>Handles proxy class name stripping (Quarkus CDI {@code _Subclass} suffix
- * and Spring CGLIB {@code $} suffix) and span name resolution.
- */
+/** Builds OpenTelemetry span names. */
 public final class SpanNamingUtil {
 
     private static final String SUBCLASS_SUFFIX = "_Subclass";
@@ -15,13 +10,10 @@ public final class SpanNamingUtil {
     }
 
     /**
-     * Strips framework proxy suffixes from a simple class name.
+     * Strips the Quarkus {@code _Subclass} and CGLIB {@code $...} proxy suffixes.
      *
-     * <p>Removes the Quarkus CDI {@code _Subclass} suffix and the Spring CGLIB
-     * {@code $...} portion, returning the original class name.
-     *
-     * @param simpleClassName the {@code Class#getSimpleName()} of the target class
-     * @return the clean class name without proxy suffixes
+     * @param simpleClassName the simple class name
+     * @return the name without proxy suffixes
      */
     public static String resolveClassName(final String simpleClassName) {
         String name = simpleClassName;
@@ -36,15 +28,12 @@ public final class SpanNamingUtil {
     }
 
     /**
-     * Resolves the span name to use for a traced method invocation.
+     * Returns {@code customName}, or {@code ClassName.methodName} when it is {@code null} or empty.
      *
-     * <p>Returns {@code customName} when it is non-null and non-empty; otherwise
-     * falls back to {@code "ClassName.methodName"}.
-     *
-     * @param className  the resolved (proxy-stripped) class name
+     * @param className  the proxy-stripped class name
      * @param methodName the method name
-     * @param customName an optional custom span name (may be {@code null} or empty)
-     * @return the span name to use
+     * @param customName the custom name, may be {@code null}
+     * @return the span name
      */
     public static String resolveSpanName(final String className, final String methodName, final String customName) {
         if (customName != null && !customName.isEmpty()) {

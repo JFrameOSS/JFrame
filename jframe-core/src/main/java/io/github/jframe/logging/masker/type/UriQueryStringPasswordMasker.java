@@ -38,18 +38,9 @@ public class UriQueryStringPasswordMasker implements Masker {
         return false;
     }
 
-    /**
-     * Returns the index of first character that is not part of the current query parameter.
-     *
-     * <p>That is, it returns the index of the first '&' following the {@code startIndex}, or, it
-     * returns {@code input.length()}.
-     */
+    /** Advances to the first value terminator, or to end of input. */
     private static void readUntilEndOfQueryParameterValue(final MaskedPasswordBuilder builder) {
-        while (builder.hasNext()) {
-
-            if (builder.currentCharIsOneOf(VALUE_TERMINATORS)) {
-                break;
-            }
+        while (builder.hasNext() && !builder.currentCharIsOneOf(VALUE_TERMINATORS)) {
             builder.next();
         }
     }

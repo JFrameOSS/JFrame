@@ -3,9 +3,14 @@ package io.github.jframe.validation.field;
 import io.github.jframe.validation.ValidationResult;
 import io.github.support.UnitTest;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -21,9 +26,8 @@ import static org.hamcrest.Matchers.lessThan;
  * <p>Verifies the FieldRejection fluent API functionality including:
  * <ul>
  * <li>Null value rejection with default and custom error codes</li>
- * <li>Hamcrest matcher-based rejection</li>
  * <li>Predicate-based rejection</li>
- * <li>Function-based rejection with matchers</li>
+ * <li>Function-based rejection with predicates</li>
  * <li>Chaining with or() and orWhen() syntactic sugar</li>
  * <li>Short-circuit evaluation (stops after first match)</li>
  * <li>Integration with ValidationResult</li>
@@ -88,6 +92,54 @@ public class FieldRejectionTest extends UnitTest {
         assertThat(validationResult.hasErrors(), is(false));
     }
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(
+        strings = {
+            " ",
+            "\t\n"
+        }
+    )
+    @DisplayName("Should reject null and blank text with whenNullOrBlank")
+    public void shouldRejectNullAndBlankText(final String value) {
+        // Given: A null or blank value and a clause that would also match
+        final String customCode = "CUSTOM_REQUIRED";
+
+        // When: Rejecting when null or blank
+        validationResult.rejectField("username", value).whenNullOrBlank(customCode).orWhen(v -> true);
+
+        // Then: Only the supplied code is added
+        assertThat(validationResult.getErrors(), hasSize(1));
+        assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(customCode)));
+    }
+
+    @Test
+    @DisplayName("Should reject blank CharSequence that is not a String with whenNullOrBlank")
+    public void shouldRejectBlankCharSequence() {
+        // Given: A blank value of another text type
+        final StringBuilder value = new StringBuilder(" ");
+
+        // When: Rejecting when null or blank
+        validationResult.rejectField("username", value).whenNullOrBlank("CUSTOM_REQUIRED");
+
+        // Then: Error is added
+        assertThat(validationResult.getErrors(), hasSize(1));
+    }
+
+    @Test
+    @DisplayName("Should not reject text or other types with whenNullOrBlank")
+    public void shouldNotRejectTextOrOtherTypes() {
+        // Given: Non-blank text and values that are not text
+
+        // When: Rejecting when null or blank
+        validationResult.rejectField("username", " a ").whenNullOrBlank("CUSTOM_REQUIRED");
+        validationResult.rejectField("age", 0).whenNullOrBlank("CUSTOM_REQUIRED");
+        validationResult.rejectField("roles", List.of()).whenNullOrBlank("CUSTOM_REQUIRED");
+
+        // Then: No error is added
+        assertThat(validationResult.hasErrors(), is(false));
+    }
+
     @Test
     @DisplayName("Should reject when matcher matches with default INVALID code")
     public void shouldRejectWhenMatcherMatches() {
@@ -95,7 +147,7 @@ public class FieldRejectionTest extends UnitTest {
         final String value = "test123";
 
         // When: Rejecting when matcher matches
-        validationResult.rejectField("field", value).when(containsString("123"));
+        validationResult.rejectField("field", value).when(containsString("123")::matches);
 
         // Then: Error is added with INVALID code
         assertThat(validationResult.hasErrors(), is(true));
@@ -110,7 +162,7 @@ public class FieldRejectionTest extends UnitTest {
         final String customCode = "CONTAINS_TEST";
 
         // When: Rejecting when matcher matches with custom code
-        validationResult.rejectField("field", value).when(containsString("test"), customCode);
+        validationResult.rejectField("field", value).when(containsString("test")::matches, customCode);
 
         // Then: Error is added with custom code
         assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(customCode)));
@@ -123,7 +175,7 @@ public class FieldRejectionTest extends UnitTest {
         final String value = "test";
 
         // When: Rejecting when matcher matches
-        validationResult.rejectField("field", value).when(containsString("xyz"));
+        validationResult.rejectField("field", value).when(containsString("xyz")::matches);
 
         // Then: No error is added
         assertThat(validationResult.hasErrors(), is(false));
@@ -176,13 +228,13 @@ public class FieldRejectionTest extends UnitTest {
         final String value = "Test String";
 
         // When: Rejecting when function result matches
-        validationResult.rejectField("field", value).when(String::length, greaterThan(20));
+        validationResult.rejectField("field", value).when(String::length, greaterThan(20)::matches);
 
         // Then: No error is added because length is not greater than 20
         assertThat(validationResult.hasErrors(), is(false));
 
         // When: Using a matching condition
-        validationResult.rejectField("field", value).when(String::length, lessThan(20));
+        validationResult.rejectField("field", value).when(String::length, lessThan(20)::matches);
 
         // Then: Error is added
         assertThat(validationResult.hasErrors(), is(true));
@@ -196,100 +248,100 @@ public class FieldRejectionTest extends UnitTest {
         final String customCode = "TOO_SHORT";
 
         // When: Rejecting when function result matches with custom code
-        validationResult.rejectField("code", value).when(String::length, lessThan(3), customCode);
+        validationResult.rejectField("code", value).when(String::length, lessThan(3)::matches, customCode);
 
         // Then: Error is added with custom code
         assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(customCode)));
     }
 
     @Test
-    @DisplayName("Should support or syntactic sugar with matcher")
-    public void shouldSupportOrSyntacticSugar() {
+    @DisplayName("Should support orWhen with matcher in a chain")
+    public void shouldSupportOrWhenWithMatcherInChain() {
         // Given: A field rejection with value
         final String value = "test";
 
-        // When: Using or() syntactic sugar
+        // When: Using orWhen()
         validationResult.rejectField("field", value)
-            .when(containsString("xyz"))
-            .or(containsString("test"));
+            .when(containsString("xyz")::matches)
+            .orWhen(containsString("test")::matches);
 
         // Then: Error is added because second condition matches
         assertThat(validationResult.hasErrors(), is(true));
     }
 
     @Test
-    @DisplayName("Should support or with matcher and custom code")
-    public void shouldSupportOrWithMatcherAndCustomCode() {
+    @DisplayName("Should support orWhen with matcher and custom code in a chain")
+    public void shouldSupportOrWhenWithMatcherAndCustomCodeInChain() {
         // Given: A field rejection with value
         final String value = "test";
         final String customCode = "CONTAINS_TEST";
 
-        // When: Using or() with custom code
+        // When: Using orWhen() with custom code
         validationResult.rejectField("field", value)
-            .when(containsString("xyz"))
-            .or(containsString("test"), customCode);
+            .when(containsString("xyz")::matches)
+            .orWhen(containsString("test")::matches, customCode);
 
         // Then: Error is added with custom code
         assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(customCode)));
     }
 
     @Test
-    @DisplayName("Should support or with predicate")
-    public void shouldSupportOrWithPredicate() {
+    @DisplayName("Should support orWhen with predicate in a chain")
+    public void shouldSupportOrWhenWithPredicateInChain() {
         // Given: A field rejection with value
         final Integer value = 5;
 
-        // When: Using or() with predicate
+        // When: Using orWhen() with predicate
         validationResult.rejectField("number", value)
             .when(v -> v > 10)
-            .or(v -> v < 10);
+            .orWhen(v -> v < 10);
 
         // Then: Error is added because second predicate is true
         assertThat(validationResult.hasErrors(), is(true));
     }
 
     @Test
-    @DisplayName("Should support or with predicate and custom code")
-    public void shouldSupportOrWithPredicateAndCustomCode() {
+    @DisplayName("Should support orWhen with predicate and custom code in a chain")
+    public void shouldSupportOrWhenWithPredicateAndCustomCodeInChain() {
         // Given: A field rejection with value
         final Integer value = 5;
         final String customCode = "TOO_SMALL";
 
-        // When: Using or() with predicate and custom code
+        // When: Using orWhen() with predicate and custom code
         validationResult.rejectField("number", value)
             .when(v -> v > 10)
-            .or(v -> v < 10, customCode);
+            .orWhen(v -> v < 10, customCode);
 
         // Then: Error is added with custom code
         assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(customCode)));
     }
 
     @Test
-    @DisplayName("Should support or with function and matcher")
-    public void shouldSupportOrWithFunctionAndMatcher() {
+    @DisplayName("Should support orWhen with function and matcher in a chain")
+    public void shouldSupportOrWhenWithFunctionAndMatcherInChain() {
         // Given: A field rejection with value
         final String value = "test";
 
-        // When: Using or() with function and matcher
+        // When: Using orWhen() with function and matcher
         validationResult.rejectField("field", value)
-            .when(String::length, greaterThan(10))
-            .or(String::length, lessThan(10));
+            .when(String::length, greaterThan(10)::matches)
+            .orWhen(String::length, lessThan(10)::matches);
 
         // Then: Error is added because second condition matches
         assertThat(validationResult.hasErrors(), is(true));
     }
 
     @Test
-    @DisplayName("Should support or with function, matcher and custom code")
-    public void shouldSupportOrWithFunctionMatcherAndCustomCode() {
+    @DisplayName("Should support orWhen with function, matcher and custom code in a chain")
+    public void shouldSupportOrWhenWithFunctionMatcherAndCustomCodeInChain() {
         // Given: A field rejection with value
         final String value = "AB";
         final String customCode = "INVALID_LENGTH";
 
-        // When: Using or() with function, matcher and custom code
+        // When: Using orWhen() with function, matcher and custom code
         validationResult.rejectField("code", value)
-            .when(String::length, greaterThan(10))
-            .or(String::length, lessThan(3), customCode);
+            .when(String::length, greaterThan(10)::matches)
+            .orWhen(String::length, lessThan(3)::matches, customCode);
 
         // Then: Error is added with custom code
         assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(customCode)));
@@ -303,8 +355,8 @@ public class FieldRejectionTest extends UnitTest {
 
         // When: Using orWhen() with matcher
         validationResult.rejectField("field", value)
-            .when(containsString("xyz"))
-            .orWhen(containsString("test"));
+            .when(containsString("xyz")::matches)
+            .orWhen(containsString("test")::matches);
 
         // Then: Error is added because second condition matches
         assertThat(validationResult.hasErrors(), is(true));
@@ -319,8 +371,8 @@ public class FieldRejectionTest extends UnitTest {
 
         // When: Using orWhen() with matcher and custom code
         validationResult.rejectField("field", value)
-            .when(containsString("xyz"))
-            .orWhen(containsString("test"), customCode);
+            .when(containsString("xyz")::matches)
+            .orWhen(containsString("test")::matches, customCode);
 
         // Then: Error is added with custom code
         assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(customCode)));
@@ -365,8 +417,8 @@ public class FieldRejectionTest extends UnitTest {
 
         // When: Using orWhen() with function and matcher
         validationResult.rejectField("field", value)
-            .when(String::length, greaterThan(10))
-            .orWhen(String::length, lessThan(10));
+            .when(String::length, greaterThan(10)::matches)
+            .orWhen(String::length, lessThan(10)::matches);
 
         // Then: Error is added because second condition matches
         assertThat(validationResult.hasErrors(), is(true));
@@ -381,8 +433,8 @@ public class FieldRejectionTest extends UnitTest {
 
         // When: Using orWhen() with function, matcher and custom code
         validationResult.rejectField("code", value)
-            .when(String::length, greaterThan(10))
-            .orWhen(String::length, lessThan(3), customCode);
+            .when(String::length, greaterThan(10)::matches)
+            .orWhen(String::length, lessThan(3)::matches, customCode);
 
         // Then: Error is added with custom code
         assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(customCode)));
@@ -396,13 +448,30 @@ public class FieldRejectionTest extends UnitTest {
 
         // When: Chaining multiple conditions where first one matches
         validationResult.rejectField("field", value)
-            .when(containsString("test"), "FIRST_CODE")
-            .orWhen(containsString("test"), "SECOND_CODE")
-            .orWhen(containsString("test"), "THIRD_CODE");
+            .when(containsString("test")::matches, "FIRST_CODE")
+            .orWhen(containsString("test")::matches, "SECOND_CODE")
+            .orWhen(containsString("test")::matches, "THIRD_CODE");
 
         // Then: Only one error is added with the first matching code
         assertThat(validationResult.getErrors(), hasSize(1));
         assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo("FIRST_CODE")));
+    }
+
+    @Test
+    @DisplayName("Should not evaluate later clauses once null is rejected")
+    public void shouldNotEvaluateLaterClausesWhenNullIsRejected() {
+        // Given: A null value that later clauses cannot handle
+        final String value = null;
+
+        // When: Chaining clauses that dereference the value
+        validationResult.rejectField("field", value)
+            .whenNull()
+            .orWhen(v -> v.length() > 10, "TOO_LONG")
+            .orWhen(v -> v.length(), length -> length < 3, "TOO_SHORT");
+
+        // Then: Only the null rejection is reported
+        assertThat(validationResult.getErrors(), hasSize(1));
+        assertThat(validationResult.getErrors().getFirst().getCode(), is(equalTo(FieldRejection.REQUIRED)));
     }
 
     @Test
@@ -416,7 +485,7 @@ public class FieldRejectionTest extends UnitTest {
             .whenNull("REQUIRED")
             .orWhen(String::isEmpty, "EMPTY")
             .orWhen(v -> !v.contains("@"), "INVALID_FORMAT")
-            .orWhen(String::length, greaterThan(50), "TOO_LONG");
+            .orWhen(String::length, greaterThan(50)::matches, "TOO_LONG");
 
         // Then: No error is added because none of the conditions match
         assertThat(validationResult.hasErrors(), is(false));
@@ -445,9 +514,9 @@ public class FieldRejectionTest extends UnitTest {
 
         // When: Using or() without parameters between conditions
         validationResult.rejectField("field", value)
-            .when(containsString("xyz"))
+            .when(containsString("xyz")::matches)
             .or()
-            .when(containsString("test"));
+            .when(containsString("test")::matches);
 
         // Then: Error is added because second condition matches
         assertThat(validationResult.hasErrors(), is(true));

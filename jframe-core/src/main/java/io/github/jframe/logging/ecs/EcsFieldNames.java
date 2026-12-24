@@ -5,21 +5,11 @@ import lombok.RequiredArgsConstructor;
 
 import java.util.Arrays;
 
-import static java.util.Objects.nonNull;
-
 /**
- * ECS (Elastic Common Schema) field names used as MDC keys for structured logging,
- * and span attribute keys for OpenTelemetry tracing.
+ * ECS field names, used as MDC keys and OpenTelemetry span attribute keys.
  *
- * <p>All enum constants implement {@link EcsField} and are used both as MDC keys in
- * ECS logs and as OpenTelemetry span attribute keys via {@link #getKey()}.
- * The {@code SPAN_*} constants follow ECS and
+ * <p>{@code SPAN_*} constants follow ECS and
  * <a href="https://opentelemetry.io/docs/specs/semconv/">OpenTelemetry semantic conventions</a>.
- *
- * <p>Use {@link #getKey()} to obtain the string key for use in MDC or span attribute calls.
- *
- * <p>{@code SPAN_TRACING_SPAN} is intentionally kept as a {@code public static final String}
- * because it is used as a Spring {@code ClientRequest} attribute key (not a span attribute key).
  */
 @SuppressWarnings(
     {
@@ -230,34 +220,22 @@ public enum EcsFieldNames implements EcsField {
     /** External response L7 request ID span attribute. */
     SPAN_EXT_RESPONSE_L7_REQUEST_ID("http.response.header.x_request_id");
 
-    /**
-     * Tracing span key for {@code ClientRequest} attributes.
-     *
-     * <p>This is NOT a span attribute key — it is used to store and retrieve {@link io.opentelemetry.api.trace.Span}
-     * objects in Spring's {@code ClientRequest.attribute()} / {@code request.getAttributes().get(...)}.
-     * Kept as a plain {@code String} constant because {@code ClientRequest.attribute()} takes a {@code String} key.
-     */
+    /** Key of the {@link io.opentelemetry.api.trace.Span} in {@code ClientRequest} attributes; not a span attribute key. */
     public static final String SPAN_TRACING_SPAN = "tracing.span";
 
-    // --- Enum implementation ---
-
-    /** The ECS field key for this entry (used for both MDC and span attributes). */
+    /** The ECS field key. */
     private final String key;
 
     /**
-     * Lookup method that does not throw an exception if the specified key is not found.
+     * Finds a constant by key, ignoring case.
      *
-     * @param key the key to look for
-     * @return the EcsFieldNames constant with the given key, or null
+     * @param key the key, may be {@code null}
+     * @return a matching constant, or {@code null}
      */
     public static EcsFieldNames fromKey(final String key) {
-        EcsFieldNames result = null;
-        if (nonNull(key)) {
-            result = Arrays.stream(values())
-                .filter(fieldName -> fieldName.matches(key))
-                .findAny()
-                .orElse(null);
-        }
-        return result;
+        return Arrays.stream(values())
+            .filter(fieldName -> fieldName.matches(key))
+            .findAny()
+            .orElse(null);
     }
 }

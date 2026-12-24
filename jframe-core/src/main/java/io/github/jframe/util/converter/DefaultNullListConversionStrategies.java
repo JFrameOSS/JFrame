@@ -13,8 +13,8 @@ public final class DefaultNullListConversionStrategies {
     /**
      * Raise an {@link IllegalArgumentException} that the list is null.
      *
-     * @param ignored The class, ignored, used for factory casting.
-     * @param <T>     The element factory of the list to be returned.
+     * @param ignored The class, ignored, used for type casting.
+     * @param <T>     The element type of the list to be returned.
      * @throws IllegalArgumentException always
      */
     public static <T> NullListConversionStrategy<T> raiseError(final Class<T> ignored) {
@@ -26,8 +26,8 @@ public final class DefaultNullListConversionStrategies {
     /**
      * Return null.
      *
-     * @param ignored The class, ignored, used for factory casting.
-     * @param <T>     The element factory of the list to be returned.
+     * @param ignored The class, ignored, used for type casting.
+     * @param <T>     The element type of the list to be returned.
      * @return {@code null}, always.
      */
     public static <T> NullListConversionStrategy<T> returnNull(final Class<T> ignored) {
@@ -37,8 +37,8 @@ public final class DefaultNullListConversionStrategies {
     /**
      * Return an empty list.
      *
-     * @param ignored The class, ignored, used for factory casting.
-     * @param <T>     The element factory of the list to be returned.
+     * @param ignored The class, ignored, used for type casting.
+     * @param <T>     The element type of the list to be returned.
      * @return An empty list.
      */
     public static <T> NullListConversionStrategy<T> returnEmptyList(final Class<T> ignored) {

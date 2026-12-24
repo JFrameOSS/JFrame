@@ -10,6 +10,7 @@ import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
 
@@ -35,15 +36,9 @@ public final class MultiNumericField extends SearchCriterium {
      */
     public MultiNumericField(final String columnName, final List<String> values) {
         super(columnName, SearchType.MULTI_NUMERIC);
-        if (CollectionUtils.isEmpty(values)) {
-            this.values = Collections.emptyList();
-        } else {
-            final List<Integer> parsed = new ArrayList<>();
-            for (final String value : values) {
-                parsed.add(parse(value));
-            }
-            this.values = parsed;
-        }
+        this.values = CollectionUtils.isEmpty(values)
+            ? Collections.emptyList()
+            : values.stream().map(MultiNumericField::parse).collect(Collectors.toCollection(ArrayList::new));
     }
 
     private static Integer parse(final String value) {

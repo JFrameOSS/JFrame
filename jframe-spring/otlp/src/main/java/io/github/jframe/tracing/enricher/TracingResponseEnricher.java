@@ -3,7 +3,10 @@ package io.github.jframe.tracing.enricher;
 import io.github.jframe.exception.handler.enricher.ErrorResponseEnricher;
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
+import io.github.jframe.logging.util.HttpUriMasker;
 import io.github.jframe.security.AuthenticationConstants;
+import io.github.jframe.tracing.SpanExceptionRecorder;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +37,8 @@ import static io.github.jframe.logging.ecs.EcsFieldNames.*;
 )
 public class TracingResponseEnricher implements ErrorResponseEnricher {
 
+    private final PasswordMasker passwordMasker;
+
     /**
      * {@inheritDoc}
      *
@@ -51,13 +56,16 @@ public class TracingResponseEnricher implements ErrorResponseEnricher {
 
             errorResponseResource.setTraceId(currentSpan.getSpanContext().getTraceId());
             errorResponseResource.setSpanId(currentSpan.getSpanContext().getSpanId());
-            currentSpan.recordException(throwable);
+            SpanExceptionRecorder.recordException(currentSpan, throwable, passwordMasker);
             currentSpan.setStatus(StatusCode.ERROR);
             currentSpan.setAttribute(SPAN_HTTP_REMOTE_USER.getKey(), EcsFields.getOrDefault(USER_NAME, AuthenticationConstants.ANONYMOUS));
             currentSpan.setAttribute(SPAN_HTTP_TRANSACTION_ID.getKey(), EcsFields.get(TX_ID));
             currentSpan.setAttribute(SPAN_HTTP_REQUEST_ID.getKey(), EcsFields.get(REQUEST_ID));
             currentSpan.setAttribute(SPAN_HTTP_URI.getKey(), httpServletRequest.getRequestURI());
-            currentSpan.setAttribute(SPAN_HTTP_QUERY.getKey(), httpServletRequest.getQueryString());
+            currentSpan.setAttribute(
+                SPAN_HTTP_QUERY.getKey(),
+                HttpUriMasker.maskQuery(httpServletRequest.getQueryString(), passwordMasker)
+            );
             currentSpan.setAttribute(SPAN_HTTP_METHOD.getKey(), httpServletRequest.getMethod());
             currentSpan.setAttribute(SPAN_HTTP_STATUS_CODE.getKey(), httpStatus.value());
             currentSpan.setAttribute(SPAN_HTTP_CONTENT_TYPE.getKey(), httpServletRequest.getContentType());

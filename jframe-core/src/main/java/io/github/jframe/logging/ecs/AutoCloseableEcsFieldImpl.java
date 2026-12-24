@@ -1,21 +1,11 @@
 package io.github.jframe.logging.ecs;
 
-/**
- * A wrapper around a EcsField where the field is closeable.
- *
- * <p>Closing the field will remove the field (and it's value) from the EcsFields, so further
- * logging will not be marked with the field.
- */
+/** Clears the delegate field on close. */
 public class AutoCloseableEcsFieldImpl implements AutoCloseableEcsField {
 
-    /** The delegate log field to close. */
     private final EcsField delegate;
 
-    /**
-     * The constructor.
-     *
-     * @param delegate The delegate log field to close.
-     */
+    /** Wraps {@code delegate}. */
     public AutoCloseableEcsFieldImpl(final EcsField delegate) {
         this.delegate = delegate;
     }

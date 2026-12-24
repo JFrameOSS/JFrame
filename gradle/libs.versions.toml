@@ -1,65 +1,65 @@
 [versions]
 # ======= Quality tools =======
 spotbugs = "4.10.5"
-pmd = "7.29.0"
-checkstyle = "14.4.0"
+pmd = "7.30.0"
+checkstyle = "14.5.0"
 codenarc = "4.0.0"
 
 # ======= Shared (jframe-core + both frameworks) =======
-jackson = "3.3.0"
+jackson = "3.3.1"
 jackson-annotations = "2.23"
 slf4j = "2.0.20"
 # Spring Boot's platform owns every `io.opentelemetry:*` coordinate, so JFrame only versions what Boot
 # does not manage. The instrumentation version MUST belong to the release train targeting the
-# OpenTelemetry API version Spring Boot pins (instrumentation-bom 2.28.1 imports opentelemetry-bom
-# 1.62.0, which Spring Boot 4.1.2 pins). Enforced by the otelVersionGuard task.
-opentelemetry-instrumentation = "2.28.1"
+# OpenTelemetry API version Spring Boot pins (instrumentation-bom 2.34.0 imports opentelemetry-bom
+# 1.68.0, which Spring Boot 4.2.1 pins). Enforced by the otelVersionGuard task.
+opentelemetry-instrumentation = "2.34.0"
 opentelemetry-semconv = "1.45.0"
 commons-lang = "3.22.0"
 commons-collections = "4.6.0"
 hamcrest = "3.0"
 jspecify = "1.0.1"
-datasource-proxy = "1.11.1"
-swagger = "2.2.56"
+datasource-proxy = "1.11.2"
+swagger = "3.0.0"
 mapstruct = "1.6.3"
-logback = "1.6.8"
+logback = "1.6.10"
 
 # ======= Jakarta APIs =======
 jakarta-annotation = "3.0.0"
 jakarta-persistence = "3.2.0"
 jakarta-servlet = "6.1.0"
-jakarta-wsrs = "4.0.0"
+jakarta-wsrs = "3.1.0"
 jakarta-validation = "3.1.1"
 
 # ======= Spring =======
-spring-boot = "4.1.3"
+spring-boot = "4.2.1"
 spring-dependency-management = "1.1.7"
-springdoc = "3.2.0"
+springdoc = "3.3.1"
 httpclient5 = "5.6.5"
 aspectj = "1.9.27"
 
 # ======= Quarkus =======
 # Separately pinned SmallRye/MicroProfile artifacts follow the quarkus-bom of the version below.
-quarkus = "3.40.1.2"
+quarkus = "3.40.2.1"
 smallrye-config = "3.17.2"
 smallrye-openapi = "4.3.5"
 microprofile-openapi = "4.1.1"
-resteasy = "7.0.6.Final"
+resteasy = "6.2.19.Final"
 # Security floor for quarkus-opentelemetry transitive gRPC deps (quarkus-grpc-common).
-guava = "33.7.2-jre"
-protobuf = "4.35.0"
+guava = "33.8.0-jre"
+protobuf = "4.37.1"
 
 # ======= Test =======
 junit = "6.1.3"
-mockito = "5.24.0"
+mockito = "5.25.0"
 json-schema-validator = "3.0.9"
 
 # ======= Plugins =======
 quality = "6.1.0"
-spotbugsPlugin = "6.5.13"
+spotbugsPlugin = "6.5.15"
 cyclonedx = "3.6.1"
 lombokPlugin = "9.8.3"
-spotless = "8.11.0"
+spotless = "8.12.0"
 jandexPlugin = "4.0.0"
 
 [libraries]
@@ -73,7 +73,7 @@ commons-collections4 = { module = "org.apache.commons:commons-collections4", ver
 hamcrest = { module = "org.hamcrest:hamcrest", version.ref = "hamcrest" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 datasource-proxy = { module = "net.ttddyy:datasource-proxy", version.ref = "datasource-proxy" }
-swagger-annotations = { module = "io.swagger.core.v3:swagger-annotations-jakarta", version.ref = "swagger" }
+swagger-annotations = { module = "io.swagger.core.v3:swagger-annotations", version.ref = "swagger" }
 mapstruct = { module = "org.mapstruct:mapstruct", version.ref = "mapstruct" }
 mapstruct-processor = { module = "org.mapstruct:mapstruct-processor", version.ref = "mapstruct" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
@@ -93,8 +93,11 @@ quarkus-arc-deployment = { module = "io.quarkus:quarkus-arc-deployment", version
 quarkus-core = { module = "io.quarkus:quarkus-core", version.ref = "quarkus" }
 quarkus-core-deployment = { module = "io.quarkus:quarkus-core-deployment", version.ref = "quarkus" }
 quarkus-hibernate-orm-panache = { module = "io.quarkus:quarkus-hibernate-orm-panache", version.ref = "quarkus" }
+quarkus-junit-internal = { module = "io.quarkus:quarkus-junit-internal", version.ref = "quarkus" }
 quarkus-opentelemetry = { module = "io.quarkus:quarkus-opentelemetry", version.ref = "quarkus" }
 quarkus-opentelemetry-deployment = { module = "io.quarkus:quarkus-opentelemetry-deployment", version.ref = "quarkus" }
+quarkus-rest-jackson = { module = "io.quarkus:quarkus-rest-jackson", version.ref = "quarkus" }
+quarkus-rest-jackson-deployment = { module = "io.quarkus:quarkus-rest-jackson-deployment", version.ref = "quarkus" }
 quarkus-security = { module = "io.quarkus:quarkus-security", version.ref = "quarkus" }
 quarkus-smallrye-openapi = { module = "io.quarkus:quarkus-smallrye-openapi", version.ref = "quarkus" }
 smallrye-config = { module = "io.smallrye.config:smallrye-config", version.ref = "smallrye-config" }

@@ -2,9 +2,12 @@ package io.github.jframe.tracing.interceptor;
 
 import io.github.jframe.autoconfigure.OpenTelemetryConfig;
 import io.github.jframe.logging.ecs.EcsFields;
+import io.github.jframe.logging.masker.type.PasswordMasker;
 import io.github.jframe.security.AuthenticationConstants;
 import io.github.jframe.security.QuarkusAuthenticationUtil;
+import io.github.support.RecordedSpans;
 import io.github.support.UnitTest;
+import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanBuilder;
 import io.opentelemetry.api.trace.SpanContext;
@@ -13,9 +16,16 @@ import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
 import jakarta.interceptor.InvocationContext;
 
+import org.jboss.logmanager.LogContext;
+import org.jboss.logmanager.Logger;
+import org.jboss.logmanager.formatters.PatternFormatter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,11 +33,19 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 
 import static io.github.jframe.logging.ecs.EcsFieldNames.*;
+import static io.github.support.RecordedSpans.MESSAGE;
+import static io.github.support.RecordedSpans.STACK_TRACE;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.sameInstance;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -121,6 +139,29 @@ public class TracingInterceptorTest extends UnitTest {
         }
     }
 
+
+    /** Keeps the formatted messages of a JBoss LogManager logger, the SLF4J backend of Quarkus. */
+    private static final class RecordingHandler extends Handler {
+
+        private final List<String> messages = new ArrayList<>();
+        private final PatternFormatter formatter = new PatternFormatter("%s");
+
+        @Override
+        public void publish(final LogRecord record) {
+            messages.add(formatter.format(record));
+        }
+
+        @Override
+        public void flush() {
+            // Nothing is buffered
+        }
+
+        @Override
+        public void close() {
+            // Nothing to close
+        }
+    }
+
     // ======================== FIXTURES ========================
 
     @Mock
@@ -143,6 +184,9 @@ public class TracingInterceptorTest extends UnitTest {
 
     @Mock
     private QuarkusAuthenticationUtil authenticationUtil;
+
+    @Spy
+    private PasswordMasker passwordMasker = new PasswordMasker(List.of("password"));
 
     @InjectMocks
     private TracingInterceptor interceptor;
@@ -502,7 +546,7 @@ public class TracingInterceptorTest extends UnitTest {
             }
 
             // Then: Span records the exception via OTEL API
-            verify(span).recordException(any(RuntimeException.class));
+            verify(span).recordException(any(RuntimeException.class), any(Attributes.class));
         }
 
         @Test
@@ -522,7 +566,7 @@ public class TracingInterceptorTest extends UnitTest {
             }
 
             // Then: Span records the exception via OTEL API
-            verify(span).recordException(any(IllegalStateException.class));
+            verify(span).recordException(any(IllegalStateException.class), any(Attributes.class));
         }
 
         @Test
@@ -542,7 +586,50 @@ public class TracingInterceptorTest extends UnitTest {
             }
 
             // Then: Span records the exception via OTEL API
-            verify(span).recordException(any(RuntimeException.class));
+            verify(span).recordException(any(RuntimeException.class), any(Attributes.class));
+        }
+
+        @Test
+        @DisplayName("Should keep URL secrets off the span and rethrow the original exception")
+        public void shouldMaskUrlSecretsInRecordedException() throws Exception {
+            // Given: A traced method that fails with a secret in the message
+            final RecordedSpans spans = new RecordedSpans();
+            when(tracer.spanBuilder(anyString())).thenReturn(spans.tracer().spanBuilder("call"));
+            final IllegalStateException failure = new IllegalStateException("GET http://h?token=abc123 failed");
+            final InvocationContext context = aContextFor(new SampleService(), SampleService.class.getMethod("doWork"));
+            when(context.proceed()).thenThrow(failure);
+
+            // When: The interceptor processes the failing method
+            final Throwable thrown = assertThrows(IllegalStateException.class, () -> interceptor.aroundInvoke(context));
+
+            // Then: The caller gets the original exception and the span a masked one
+            assertThat(thrown, is(sameInstance(failure)));
+            assertThat(spans.theExceptionEvent().get(MESSAGE), is("GET http://h?token=*** failed"));
+            assertThat(spans.theExceptionEvent().get(STACK_TRACE), not(containsString("abc123")));
+        }
+
+        @Test
+        @DisplayName("Should keep URL secrets out of the error log")
+        public void shouldMaskUrlSecretsInErrorLog() throws Exception {
+            // Given: A traced method that fails with a secret in the message
+            final InvocationContext context = aContextFor(new SampleService(), SampleService.class.getMethod("doWork"));
+            when(context.proceed()).thenThrow(new IllegalStateException("GET http://h?token=abc123 failed"));
+            final Logger logger = LogContext.getLogContext().getLogger(TracingInterceptor.class.getName());
+            final RecordingHandler handler = new RecordingHandler();
+            logger.addHandler(handler);
+
+            // When: The interceptor processes the failing method
+            try {
+                assertThrows(IllegalStateException.class, () -> interceptor.aroundInvoke(context));
+            } finally {
+                logger.removeHandler(handler);
+            }
+
+            // Then: The logged message is masked
+            assertThat(
+                handler.messages.getLast(),
+                endsWith("error=IllegalStateException message=GET http://h?token=*** failed")
+            );
         }
 
         @Test
@@ -626,7 +713,7 @@ public class TracingInterceptorTest extends UnitTest {
             }
 
             // Then: Span records the exception and sets ERROR status even with null message
-            verify(span).recordException(any(RuntimeException.class));
+            verify(span).recordException(any(RuntimeException.class), any(Attributes.class));
             verify(span).setStatus(StatusCode.ERROR);
         }
     }

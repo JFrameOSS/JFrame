@@ -32,23 +32,16 @@ public class MediaTypeVoter {
 
     /** Check if the {@code mediaType} is one of the configured content type. */
     public boolean mediaTypeMatches(final MediaType mediaType) {
-        boolean matches = false;
-
         if (mediaType == null || contentTypes == null || contentTypes.isEmpty()) {
-            matches = matchIfEmpty;
-        } else {
-
-            for (final MediaType allowedType : contentTypes) {
-                final boolean includes = allowedType.includes(mediaType);
-                log.trace("Type '{}' contains '{}': '{}'.", allowedType, mediaType, includes);
-                if (includes) {
-                    matches = true;
-                }
-            }
-
-            log.debug("Media type '{}' does not match, since it is not configured.", mediaType);
+            return matchIfEmpty;
         }
-
+        boolean matches = false;
+        for (final MediaType allowedType : contentTypes) {
+            final boolean includes = allowedType.includes(mediaType);
+            log.trace("Type '{}' contains '{}': '{}'.", allowedType, mediaType, includes);
+            matches |= includes;
+        }
+        log.debug("Media type '{}' {} a configured content type.", mediaType, matches ? "matches" : "does not match");
         return matches;
     }
 

@@ -1,8 +1,7 @@
 package io.github.jframe.exception.core;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.support.UnitTest;
-
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +33,7 @@ public class BadRequestExceptionTest extends UnitTest {
         final BadRequestException exception = new BadRequestException();
 
         // Then: Exception is created with BAD_REQUEST status, structured error code and null cause
-        assertThat(exception.getHttpStatus(), is(equalTo(Response.Status.BAD_REQUEST)));
+        assertThat(exception.getHttpStatus(), is(equalTo(ApiStatus.BAD_REQUEST)));
         assertThat(exception.getErrorCode(), is(equalTo("BAD_REQUEST")));
         assertThat(exception.getErrorReason(), is(equalTo("Bad Request")));
         assertThat(exception.getMessage(), is(nullValue()));
@@ -51,7 +50,7 @@ public class BadRequestExceptionTest extends UnitTest {
         final BadRequestException exception = new BadRequestException(cause);
 
         // Then: Exception is created with BAD_REQUEST status, structured error code and the cause
-        assertThat(exception.getHttpStatus(), is(equalTo(Response.Status.BAD_REQUEST)));
+        assertThat(exception.getHttpStatus(), is(equalTo(ApiStatus.BAD_REQUEST)));
         assertThat(exception.getErrorCode(), is(equalTo("BAD_REQUEST")));
         assertThat(exception.getErrorReason(), is(equalTo("Bad Request")));
         assertThat(exception.getCause(), is(equalTo(cause)));

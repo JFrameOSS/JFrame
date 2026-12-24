@@ -1,5 +1,6 @@
 package io.github.jframe.tests.quarkus;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.support.ProblemJson;
 import io.github.support.fixtures.TestApiError;
@@ -73,7 +74,7 @@ class ProblemContentNegotiationTest {
         for (final String[] accept : accepts) {
             builder.add(
                 Arguments.of(
-                    new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT)),
+                    new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT)),
                     accept[0],
                     accept[1],
                     409,

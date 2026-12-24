@@ -32,7 +32,7 @@ public final class MultiEnumField extends SearchCriterium {
     /**
      * default constructor.
      *
-     * @param columnName connected database column name.A
+     * @param columnName connected database column name.
      * @param enumClass  the enum class to search on.
      * @param values     the enum constant names.
      * @throws InvalidFieldValueException when any value matches no enum constant.

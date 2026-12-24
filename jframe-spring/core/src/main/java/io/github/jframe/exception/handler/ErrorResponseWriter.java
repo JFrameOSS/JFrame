@@ -1,13 +1,18 @@
 package io.github.jframe.exception.handler;
 
 import io.github.jframe.exception.ApiError;
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.JFrameErrorCode;
+import io.github.jframe.exception.core.RateLimitExceededException;
 import io.github.jframe.exception.core.ValidationException;
 import io.github.jframe.exception.factory.ErrorResponseEntityBuilder;
 import io.github.jframe.exception.resource.ErrorResponseResource;
 import io.github.jframe.exception.resource.ProblemDetails;
+import io.github.jframe.exception.resource.RateLimitErrorResponseResource;
 import io.github.jframe.exception.resource.ValidationErrorResponseResource;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import lombok.experimental.UtilityClass;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -17,7 +22,6 @@ import java.io.Serial;
 import java.util.Collections;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.ws.rs.core.Response;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -53,6 +57,8 @@ public class ErrorResponseWriter {
     /**
      * Writes a Problem Details error response from an {@link HttpException}; the cause is never exposed.
      *
+     * <p>A {@link RateLimitExceededException} also sets the rate limit headers.
+     *
      * @param request   the HTTP request
      * @param response  the HTTP response to write to
      * @param exception the exception providing status, code and reason
@@ -62,7 +68,7 @@ public class ErrorResponseWriter {
         final HttpServletRequest request,
         final HttpServletResponse response,
         final HttpException exception) throws IOException {
-        final ErrorResponseResource fallback = new ErrorResponseResource();
+        final ErrorResponseResource fallback = createFallback(exception);
         fallback.setError(new SimpleApiError(exception.getErrorCode(), exception.getErrorReason(), exception.getHttpStatus()));
         render(request, response, exception, HttpStatus.valueOf(exception.getHttpStatus().getStatusCode()), fallback);
     }
@@ -82,6 +88,17 @@ public class ErrorResponseWriter {
         final ErrorResponseResource fallback = new ValidationErrorResponseResource(exception);
         fallback.setError(JFrameErrorCode.VALIDATION_ERROR);
         render(request, response, exception, HttpStatus.BAD_REQUEST, fallback);
+    }
+
+    private static ErrorResponseResource createFallback(final HttpException exception) {
+        if (exception instanceof final RateLimitExceededException rateLimitException) {
+            final RateLimitErrorResponseResource resource = new RateLimitErrorResponseResource(rateLimitException);
+            resource.setLimit(rateLimitException.getLimit());
+            resource.setRemaining(rateLimitException.getRemaining());
+            resource.setResetDate(rateLimitException.getResetDate());
+            return resource;
+        }
+        return new ErrorResponseResource();
     }
 
     /** Builds the body via jFrame's builder when available, otherwise uses {@code fallback}. */
@@ -106,12 +123,17 @@ public class ErrorResponseWriter {
         }
 
         response.setStatus(status.value());
+        if (exception instanceof final RateLimitExceededException rateLimitException) {
+            RateLimitHeaders.of(rateLimitException).toSingleValueMap().forEach(response::setHeader);
+        }
         final String accept = String.join(",", Collections.list(request.getHeaders(HttpHeaders.ACCEPT)));
-        response.setContentType(ProblemDetails.negotiateMediaType(accept.isEmpty() ? null : accept));
+        response.setContentType(ProblemDetails.negotiateMediaType(accept));
         mapper.writeValue(response.getOutputStream(), resource);
     }
 
     /** {@link ApiError} built from loose values. */
+    @Getter
+    @RequiredArgsConstructor
     private static final class SimpleApiError implements ApiError {
 
         @Serial
@@ -119,27 +141,6 @@ public class ErrorResponseWriter {
 
         private final String errorCode;
         private final String reason;
-        private final Response.Status httpStatus;
-
-        private SimpleApiError(final String errorCode, final String reason, final Response.Status httpStatus) {
-            this.errorCode = errorCode;
-            this.reason = reason;
-            this.httpStatus = httpStatus;
-        }
-
-        @Override
-        public String getErrorCode() {
-            return errorCode;
-        }
-
-        @Override
-        public String getReason() {
-            return reason;
-        }
-
-        @Override
-        public Response.Status getHttpStatus() {
-            return httpStatus;
-        }
+        private final ApiStatus httpStatus;
     }
 }

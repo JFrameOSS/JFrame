@@ -1,12 +1,12 @@
 package io.github.jframe.exception.resource;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.support.Extensions;
 import io.github.support.ProblemJson;
 import io.github.support.UnitTest;
 import io.github.support.fixtures.TestApiError;
 
 import java.util.Map;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,7 +50,7 @@ class ErrorResponseResourceTest extends UnitTest {
         final ErrorResponseResource resource = new ErrorResponseResource();
 
         // When: Setting the error
-        resource.setError(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT));
+        resource.setError(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT));
         final Map<String, Object> body = ProblemJson.toMap(resource);
 
         // Then: errorCode and detail carry the ApiError values

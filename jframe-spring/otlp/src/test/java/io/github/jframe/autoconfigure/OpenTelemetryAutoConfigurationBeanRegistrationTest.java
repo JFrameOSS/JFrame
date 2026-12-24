@@ -1,6 +1,7 @@
 package io.github.jframe.autoconfigure;
 
 import io.github.jframe.factory.HttpClientSSLFactory;
+import io.github.jframe.factory.TracedRestClientFactory;
 import io.github.jframe.logging.aspect.TimerAspect;
 import io.github.jframe.security.filter.UserIdentityFilterConfiguration;
 import io.github.jframe.tracing.HttpFilter;
@@ -10,6 +11,7 @@ import io.github.jframe.tracing.enricher.TracingResponseEnricher;
 import io.github.jframe.tracing.scheduled.TracingScheduledTaskEnricher;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.sdk.autoconfigure.spi.AutoConfigurationCustomizerProvider;
 import tools.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.DisplayName;
@@ -21,6 +23,7 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.sameInstance;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -152,6 +155,42 @@ class OpenTelemetryAutoConfigurationBeanRegistrationTest {
                 );
             });
         }
+
+        @Test
+        @DisplayName("Should NOT register the span processor customiser when jframe.otlp.disabled=true")
+        void shouldNotRegisterSpanProcessorCustomizerWhenOtlpDisabled() {
+            // Given: OTLP explicitly disabled
+            contextRunner.withPropertyValues("jframe.otlp.disabled=true")
+                .run(
+                    ctx ->
+                    // When / Then: no customiser is registered
+                    assertThat(ctx.getBeansOfType(AutoConfigurationCustomizerProvider.class).size(), is(0))
+                );
+        }
+
+        @Test
+        @DisplayName("Should start and register TracedRestClientFactory when no RestClient.Builder exists")
+        void shouldRegisterTracedRestClientFactoryWithoutRestClientBuilder() {
+            // Given: an application without a RestClient.Builder bean
+            contextRunner.run(ctx -> {
+                // When / Then: the context starts and offers the factory
+                assertThat(ctx.getStartupFailure(), is(nullValue()));
+                assertThat(ctx.getBean(TracedRestClientFactory.class), is(notNullValue()));
+            });
+        }
+
+        @Test
+        @DisplayName("Should back off TracedRestClientFactory when application defines its own")
+        void shouldBackOffTracedRestClientFactoryWhenApplicationDefinesOne() {
+            // Given: an application-defined factory
+            final TracedRestClientFactory custom = mock(TracedRestClientFactory.class);
+
+            // When / Then: the custom factory is the only one
+            contextRunner.withBean("customFactory", TracedRestClientFactory.class, () -> custom).run(ctx -> {
+                assertThat(ctx.getBeansOfType(TracedRestClientFactory.class).size(), is(1));
+                assertThat(ctx.getBean(TracedRestClientFactory.class), is(sameInstance(custom)));
+            });
+        }
     }
 
     // =========================================================================
@@ -197,6 +236,17 @@ class OpenTelemetryAutoConfigurationBeanRegistrationTest {
                 assertThat("TracingAspect", ctx.getBean(TracingAspect.class), is(notNullValue()));
                 assertThat("TracingScheduledTaskEnricher", ctx.getBean(TracingScheduledTaskEnricher.class), is(notNullValue()));
             });
+        }
+
+        @Test
+        @DisplayName("Should register the span processor customiser when jframe.otlp.disabled=false")
+        void shouldRegisterSpanProcessorCustomizerWhenOtlpEnabled() {
+            // Given: jframe.otlp.disabled=false
+            otlpEnabledRunner.run(
+                ctx ->
+                // When / Then: the customiser is present
+                assertThat(ctx.getBeansOfType(AutoConfigurationCustomizerProvider.class).size(), is(1))
+            );
         }
 
         @Test

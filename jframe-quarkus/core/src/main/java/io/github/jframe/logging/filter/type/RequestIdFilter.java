@@ -32,6 +32,8 @@ import static io.github.jframe.util.constants.Constants.Headers.REQ_ID_HEADER;
 @Slf4j
 public class RequestIdFilter implements ContainerRequestFilter, ContainerResponseFilter, JFrameFilter {
 
+    private static final String REQUEST_ID_PROPERTY = RequestIdFilter.class.getName();
+
     private final FilterConfig filterConfig;
 
     /**
@@ -50,6 +52,7 @@ public class RequestIdFilter implements ContainerRequestFilter, ContainerRespons
         }
         final UUID requestId = UUID.randomUUID();
         RequestId.set(requestId);
+        requestContext.setProperty(REQUEST_ID_PROPERTY, requestId);
         EcsFields.tag(REQUEST_ID, RequestId.get());
     }
 
@@ -60,9 +63,13 @@ public class RequestIdFilter implements ContainerRequestFilter, ContainerRespons
             return;
         }
         final MultivaluedMap<String, Object> headers = responseContext.getHeaders();
-        final String requestId = RequestId.get();
-        if (requestId != null && !headers.containsKey(REQ_ID_HEADER)) {
-            headers.putSingle(REQ_ID_HEADER, requestId);
+        if (!headers.containsKey(REQ_ID_HEADER)) {
+            headers.putSingle(REQ_ID_HEADER, currentId(requestContext).toString());
         }
+    }
+
+    /** Generates an id when the request phase was skipped, as for unmatched paths. */
+    private static UUID currentId(final ContainerRequestContext requestContext) {
+        return requestContext.getProperty(REQUEST_ID_PROPERTY) instanceof UUID requestId ? requestId : UUID.randomUUID();
     }
 }

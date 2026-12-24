@@ -56,7 +56,6 @@ public abstract class PanacheSearchRepository<T extends PageableItem> {
         final CriteriaBuilder cb = em.getCriteriaBuilder();
         final Class<T> entity = entityClass();
 
-        // Build data query
         final CriteriaQuery<T> dataQuery = cb.createQuery(entity);
         final Root<T> root = dataQuery.from(entity);
 
@@ -77,7 +76,6 @@ public abstract class PanacheSearchRepository<T extends PageableItem> {
         typedQuery.setMaxResults(pageSize);
         final List<T> results = typedQuery.getResultList();
 
-        // Build count query
         final CriteriaQuery<Long> countQuery = cb.createQuery(Long.class);
         final Root<T> countRoot = countQuery.from(entity);
         countQuery.select(cb.count(countRoot));

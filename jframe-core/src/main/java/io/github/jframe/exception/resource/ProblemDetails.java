@@ -1,9 +1,10 @@
 package io.github.jframe.exception.resource;
 
+import io.github.jframe.exception.ApiStatus;
+
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Runtime-neutral helpers for RFC 9457 Problem Details members.
@@ -29,8 +30,7 @@ public final class ProblemDetails {
 
     /** Returns the HTTP reason phrase for the status, used as {@code title}. */
     public static String title(final int status) {
-        final Response.Status known = Response.Status.fromStatusCode(status);
-        return known == null ? familyLabel(Response.Status.Family.familyOf(status)) : known.getReasonPhrase();
+        return ApiStatus.fromStatusCode(status).map(ApiStatus::getReasonPhrase).orElseGet(() -> familyLabel(status));
     }
 
     /**
@@ -85,14 +85,14 @@ public final class ProblemDetails {
         return quality;
     }
 
-    private static String familyLabel(final Response.Status.Family family) {
-        return switch (family) {
-            case INFORMATIONAL -> "Informational";
-            case SUCCESSFUL -> "Success";
-            case REDIRECTION -> "Redirection";
-            case CLIENT_ERROR -> "Client Error";
-            case SERVER_ERROR -> "Server Error";
-            case OTHER -> "Unknown Status";
+    private static String familyLabel(final int status) {
+        return switch (status / 100) {
+            case 1 -> "Informational";
+            case 2 -> "Success";
+            case 3 -> "Redirection";
+            case 4 -> "Client Error";
+            case 5 -> "Server Error";
+            default -> "Unknown Status";
         };
     }
 

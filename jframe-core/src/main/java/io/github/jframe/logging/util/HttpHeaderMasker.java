@@ -12,7 +12,20 @@ public final class HttpHeaderMasker {
 
     private static final String MASKED_VALUE = "***";
 
-    private static final Set<String> CREDENTIAL_HEADERS = Set.of("authorization", "proxy-authorization", "cookie", "set-cookie");
+    private static final Set<String> CREDENTIAL_HEADERS = Set.of(
+        "authorization",
+        "proxy-authorization",
+        "cookie",
+        "set-cookie",
+        "x-api-key",
+        "api-key",
+        "x-auth-token",
+        "x-access-token",
+        "private-token",
+        "x-csrf-token",
+        "x-xsrf-token",
+        "x-amz-security-token"
+    );
 
     private HttpHeaderMasker() {
         // Utility class, no instantiation

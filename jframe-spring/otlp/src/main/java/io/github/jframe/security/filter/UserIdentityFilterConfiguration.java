@@ -12,30 +12,9 @@ import static io.github.jframe.autoconfigure.properties.LoggingProperties.CONFIG
 import static io.github.jframe.logging.filter.FilterRegistrator.register;
 
 /**
- * Configuration class for the {@link UserIdentityFilter}.
+ * Registers the {@link UserIdentityFilter}, after authentication so the security context is populated.
  *
- * <p>This configuration populates MDC with the authenticated user's identity and roles
- * from Spring Security's {@link org.springframework.security.core.context.SecurityContextHolder}.
- * The filter runs after authentication filters (order 100) so that the security context
- * is populated before the user identity is read.
- *
- * <h2>Configuration Properties</h2>
- * <ul>
- * <li>{@code jframe.logging.filters.user-identity.enabled} - Enable/disable the filter (default: true)</li>
- * <li>{@code jframe.logging.filters.user-identity.order} - Filter execution order (default: 100)</li>
- * </ul>
- *
- * <h2>Configuration Example</h2>
- * <pre>
- * jframe:
- * logging:
- * filters:
- * user-identity:
- * enabled: true
- * order: 100
- * </pre>
- *
- * @see UserIdentityFilter
+ * <p>Enabled by default; {@code jframe.logging.filters.user-identity.order} defaults to 100.
  */
 @Slf4j
 @Configuration

@@ -56,15 +56,14 @@ class NumericFieldTest extends UnitTest {
             "  "
         }
     )
-    @DisplayName("Should not throw when value is null or blank")
-    void shouldNotThrowWhenValueIsNullOrBlank(final String value) {
+    @DisplayName("Should throw when value is null or blank")
+    void shouldThrowWhenValueIsNullOrBlank(final String value) {
         // Given: An absent value
 
         // When: Creating the field
-        final NumericField field = new NumericField("age", value);
+        final InvalidFieldValueException exception = assertThrows(InvalidFieldValueException.class, () -> new NumericField("age", value));
 
-        // Then: No filter value, not inverse
-        assertThat(field.getValue(), is(equalTo(0)));
-        assertThat(field.isInverse(), is(false));
+        // Then: The raw value is reported
+        assertThat(exception.getRejectedValue(), is(equalTo(value)));
     }
 }

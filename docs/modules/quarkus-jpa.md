@@ -4,10 +4,10 @@ Panache-based search repository, specification builder, page mapping, and SQL qu
 
 ## SQL query logging
 
-`DatasourceProxyProducer` wraps your Agroal `DataSource` with a logging proxy. All SQL appears at `DEBUG` level — no configuration needed.
+`DatasourceProxyProducer` wraps your Agroal `DataSource` with a logging proxy. SQL is logged at `DEBUG` level.
 
 ```
-DEBUG [SLF4JQueryLoggingListener] —
+DEBUG [net.ttddyy.dsproxy.listener.logging.SLF4JQueryLoggingListener]
     select u.id, u.name, u.email
     from users u
     where u.status = ?
@@ -169,7 +169,7 @@ public class UserDetailsMapper extends QuarkusPageMapper<User, UserDetailsRespon
 }
 ```
 
-Call `mapper.map(content, totalElements, totalPages, pageSize, pageNumber)` or build a helper that takes a `PageResource<Entity>` directly.
+Call `mapper.map(content, totalElements, totalPages, pageSize, pageNumber)`.
 
 ### 7. REST resource
 
@@ -204,7 +204,7 @@ public class AdminUserResource {
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `resolveSort(SortablePageInput)` | `PanacheResolvedSort` | **Preferred.** Validates sort and page (throws `InvalidSortException` / `InvalidPageException`), applies `defaultSort()` when empty, appends tiebreaker. Returns `PanacheResolvedSort` with page, sort, `AppliedSort`, columns, and virtual flag. |
+| `resolveSort(SortablePageInput)` | `PanacheResolvedSort` | **Preferred.** Validates sort and page (throws `InvalidSortException` / `InvalidPageException`), applies `defaultSort()` when empty, appends the tiebreaker to a non-empty sort. Returns `PanacheResolvedSort` with page, sort, `AppliedSort`, columns, and virtual flag. |
 | `toSort(List<SortableColumn>)` | `Sort` | Strict: unknown field or invalid direction → `InvalidSortException`. Returns `Sort.empty()` for null/empty input. |
 | `toSearchSpecification(SortablePageInput)` | `PanacheSearchSpecification<T>` | Builds a specification from the input's search criteria. |
 | `toSearchCriteria(List<SearchInput>)` | `List<SearchCriterium>` | Converts search inputs to criteria. Returns empty list for null/empty input. Throws `InvalidSearchException` (400) for unknown field names or invalid values. |
@@ -266,17 +266,20 @@ The client sends a `SortablePageInput` as JSON:
 | `MULTI_NUMERIC` | — | ✅ (parsed as integers) | — | — | — |
 | `NUMERIC_RANGE` | — | — | — | ✅ (both nullable) | — |
 | `NULL_CHECK` | ✅ (`true` = not null, `false` = null) | — | — | — | — |
+| `UUID` | ✅ (full 36 characters) | — | — | — | — |
+| `DECIMAL` | ✅ (plain notation) | — | — | — | — |
+| `CUSTOM` | Read by the filter | Read by the filter | Read by the filter | Read by the filter | Read by the filter |
 | `DATE` | — | — | ✅ | — | — |
 
 ### Inverse search
 
-Prefix any `textValue` with `!` to negate the predicate:
+Prefix `textValue` with `!` to negate a `TEXT`, `ENUM`, `NUMERIC`, `UUID` or `DECIMAL` predicate:
 
 ```json
 { "fieldName": "role", "textValue": "!DISABLED" }
 ```
 
-Generates `role != 'DISABLED'` instead of `role = 'DISABLED'`.
+Generates `role != 'DISABLED' OR role IS NULL` instead of `role = 'DISABLED'`.
 
 ## Response format
 
@@ -297,7 +300,22 @@ Generates `role != 'DISABLED'` instead of `role = 'DISABLED'`.
 
 ## Search types reference
 
-Same types as Spring — see [Search types reference](./spring-jpa.md#search-types-reference).
+Same types as Spring — see [Search types reference](./spring-jpa.md#search-types-reference), including [Custom filters](./spring-jpa.md#custom-filters) and [Skipping filters](#skipping-filters).
+
+> **Warning:** dotted paths over to-many relations may give duplicate rows and wrong total counts.
+
+### Skipping filters
+
+Malformed values are rejected by default. To skip the filter instead, call these after `addField` (unregistered fields throw `IllegalArgumentException`):
+
+```java
+ignoreMalformed("id", "amount"); // malformed value
+ignoreBlank("name");             // no value in the input
+```
+
+One bad entry in a list skips the whole filter.
+
+> **Warning:** skipping a filter widens the results. Never use these on fields that restrict access.
 
 ## Sort adapter
 
@@ -309,7 +327,7 @@ Sort sort = PanacheSortAdapter.toSort(input.getSortOrder());
 
 This is handled automatically by `AbstractPanacheSearchMetaData.toSort()` — you only need `PanacheSortAdapter` for custom queries outside the search framework.
 
-> **Strict:** `toSort()` returns `Sort.empty()` for null/empty input. Unknown fields or invalid directions throw `InvalidSortException` (400). Prefer `resolveSort()` for full sort resolution including tiebreaker, page validation, and `AppliedSort`.
+> **Strict:** `AbstractPanacheSearchMetaData.toSort()` returns `Sort.empty()` for null/empty input. Unknown fields or invalid directions throw `InvalidSortException` (400). Prefer `resolveSort()` for full sort resolution including tiebreaker, page validation, and `AppliedSort`.
 
 ## Sort behaviour
 

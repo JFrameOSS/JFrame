@@ -315,6 +315,55 @@ class CoreAutoConfigurationBeanRegistrationTest {
     }
 
     // =========================================================================
+    // Fields to mask
+    // =========================================================================
+
+
+    @Nested
+    @DisplayName("Fields to mask")
+    class FieldsToMask {
+
+        private static final String JSON =
+            "{\"password\":\"v1\",\"keyPassphrase\":\"v2\",\"client_secret\":\"v3\",\"secret\":\"v4\",\"pin\":\"v5\"}";
+
+        @Test
+        @DisplayName("Should mask all default fields when application sets no override")
+        void shouldMaskAllDefaultFieldsWhenNotOverridden() {
+            // Given: default context, with the shipped jframe-properties.yml
+            contextRunner.run(ctx -> {
+                // When: masking JSON with every default field and one other field
+                final String masked = ctx.getBean(PasswordMasker.class).maskPasswordsIn(JSON);
+
+                // Then: only the default fields are masked
+                assertThat(
+                    masked,
+                    is(
+                        "{\"password\":\"***\",\"keyPassphrase\":\"***\",\"client_secret\":\"***\",\"secret\":\"***\",\"pin\":\"v5\"}"
+                    )
+                );
+            });
+        }
+
+        @Test
+        @DisplayName("Should replace default fields when application sets fields-to-mask")
+        void shouldReplaceDefaultFieldsWhenOverridden() {
+            // Given: the application configures its own, shorter list
+            contextRunner
+                .withPropertyValues("jframe.logging.fields-to-mask[0]=pin")
+                .run(ctx -> {
+                    // When: masking the same JSON
+                    final String masked = ctx.getBean(PasswordMasker.class).maskPasswordsIn(JSON);
+
+                    // Then: only the application's field is masked
+                    assertThat(
+                        masked,
+                        is("{\"password\":\"v1\",\"keyPassphrase\":\"v2\",\"client_secret\":\"v3\",\"secret\":\"v4\",\"pin\":\"***\"}")
+                    );
+                });
+        }
+    }
+
+    // =========================================================================
     // Error handling switch and back-off
     // =========================================================================
 

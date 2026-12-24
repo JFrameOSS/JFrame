@@ -4,6 +4,8 @@ import lombok.Getter;
 
 import java.io.Serial;
 
+import org.apache.commons.lang3.StringUtils;
+
 import static io.github.jframe.exception.search.InvalidSearchException.MAX_REJECTED_VALUE_LENGTH;
 
 /**
@@ -44,9 +46,6 @@ public final class InvalidFieldValueException extends IllegalArgumentException {
     }
 
     private static String toMessage(final String reason, final String rejectedValue) {
-        final String shown = rejectedValue == null || rejectedValue.length() <= MAX_REJECTED_VALUE_LENGTH
-            ? rejectedValue
-            : rejectedValue.substring(0, MAX_REJECTED_VALUE_LENGTH);
-        return reason + ": " + shown;
+        return reason + ": " + StringUtils.left(rejectedValue, MAX_REJECTED_VALUE_LENGTH);
     }
 }

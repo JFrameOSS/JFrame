@@ -5,8 +5,8 @@ import java.util.List;
 /**
  * Converter interface for converting between two types.
  *
- * @param <S> the source factory
- * @param <T> the target factory
+ * @param <S> the source type
+ * @param <T> the target type
  */
 public interface ModelConverter<S, T> {
 

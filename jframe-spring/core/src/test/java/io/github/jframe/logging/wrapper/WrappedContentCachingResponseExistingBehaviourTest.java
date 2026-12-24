@@ -13,14 +13,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 
-/**
- * EXISTING BEHAVIOUR tests for {@link WrappedContentCachingResponse}.
- *
- * <p>These tests characterise the current correct behaviour preserved by the fix.
- * They compile and pass today.
- *
- * <p>See {@code WrappedContentCachingResponseBodyCapTest} for DRIVES FIX tests.
- */
+/** Baseline behaviour of {@link WrappedContentCachingResponse}. */
 @DisplayName("Unit Test - WrappedContentCachingResponse existing correctness")
 public class WrappedContentCachingResponseExistingBehaviourTest extends UnitTest {
 

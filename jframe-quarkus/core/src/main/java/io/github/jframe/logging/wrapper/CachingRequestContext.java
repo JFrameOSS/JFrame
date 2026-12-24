@@ -53,15 +53,7 @@ public final class CachingRequestContext implements ContainerRequestContext {
      * @throws IOException if an I/O error occurs while reading the entity stream
      */
     public CachingRequestContext(final ContainerRequestContext delegate) throws IOException {
-        this.delegate = delegate;
-        if (delegate.hasEntity()) {
-            this.fullBody = delegate.getEntityStream().readAllBytes();
-            this.cachedBody = this.fullBody;
-            delegate.setEntityStream(new ByteArrayInputStream(this.fullBody));
-        } else {
-            this.fullBody = new byte[0];
-            this.cachedBody = new byte[0];
-        }
+        this(delegate, -1);
     }
 
     /**
@@ -195,10 +187,10 @@ public final class CachingRequestContext implements ContainerRequestContext {
         return delegate.getHeaderString(name);
     }
 
-    @Override
+    /** Same contract as the JAX-RS 4.0 method, which JAX-RS 3.1 lacks. */
     public boolean containsHeaderString(final String name, final String valueSeparatorRegex,
         final Predicate<String> valuePredicate) {
-        return delegate.containsHeaderString(name, valueSeparatorRegex, valuePredicate);
+        return HeaderValueMatcher.anyMatch(delegate.getHeaderString(name), valueSeparatorRegex, valuePredicate);
     }
 
     @Override

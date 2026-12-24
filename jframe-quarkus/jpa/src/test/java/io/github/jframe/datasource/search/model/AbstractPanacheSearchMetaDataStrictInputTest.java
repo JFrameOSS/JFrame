@@ -77,6 +77,16 @@ public class AbstractPanacheSearchMetaDataStrictInputTest extends UnitTest {
     }
 
     @Test
+    @DisplayName("Should reject blank NUMERIC value")
+    public void shouldRejectBlankNumericValue() {
+        // Given: A NUMERIC field without a value
+        final SearchInput input = aSearchInput("age", " ");
+
+        // When / Then: The blank value is rejected instead of silently becoming 0
+        assertRejected(input, "age", " ");
+    }
+
+    @Test
     @DisplayName("Should reject alphabetic NUMERIC value")
     public void shouldRejectAlphabeticNumericValue() {
         // Given: A NUMERIC field with letters
@@ -151,11 +161,10 @@ public class AbstractPanacheSearchMetaDataStrictInputTest extends UnitTest {
     // =========================================================================
 
     @Test
-    @DisplayName("Should accept null and blank values without throwing")
-    public void shouldAcceptNullAndBlankValuesWithoutThrowing() {
-        // Given: Inputs for every validated type with null or blank values
+    @DisplayName("Should accept absent BOOLEAN, ENUM and DATE values without throwing")
+    public void shouldAcceptAbsentBooleanEnumAndDateValuesWithoutThrowing() {
+        // Given: Inputs with null or blank values for types that accept them
         final List<SearchInput> inputs = List.of(
-            aSearchInput("age", null),
             aSearchInput("active", " "),
             aSearchInput("status", ""),
             aDateSearchInput("createdAt", null, null)

@@ -1,6 +1,7 @@
 package io.github.jframe.logging.filter.type;
 
 import io.github.jframe.autoconfigure.properties.LoggingProperties;
+import io.github.jframe.logging.ecs.EcsFields;
 import io.github.jframe.logging.filter.AbstractGenericFilter;
 import io.github.jframe.logging.logger.RequestResponseLogger;
 import io.github.jframe.logging.voter.FilterVoter;
@@ -16,6 +17,11 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.jspecify.annotations.NonNull;
 
+import static io.github.jframe.logging.ecs.EcsFieldNames.HTTP_STATUS;
+import static io.github.jframe.logging.ecs.EcsFieldNames.REQUEST_DURATION;
+import static io.github.jframe.logging.ecs.EcsFieldNames.TX_DURATION;
+import static io.github.jframe.logging.ecs.EcsFieldNames.TX_REQUEST_URI;
+import static io.github.jframe.logging.ecs.EcsFieldNames.TX_STATUS;
 import static java.util.Objects.nonNull;
 
 /**
@@ -64,12 +70,15 @@ public class RequestResponseLogFilter extends AbstractGenericFilter {
             httpServletResponse,
             loggingProperties.getResponseLength()
         );
-        requestResponseLogger.logRequest(wrapped.getRequest());
-
         try {
-            filterChain.doFilter(wrapped.getRequest(), wrapped.getResponse());
+            requestResponseLogger.logRequest(wrapped.getRequest());
+            try {
+                filterChain.doFilter(wrapped.getRequest(), wrapped.getResponse());
+            } finally {
+                logResponse(wrapped);
+            }
         } finally {
-            logResponse(wrapped);
+            EcsFields.clear(TX_REQUEST_URI, HTTP_STATUS, TX_STATUS, TX_DURATION, REQUEST_DURATION);
         }
     }
 

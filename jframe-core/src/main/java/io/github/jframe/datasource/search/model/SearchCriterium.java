@@ -2,7 +2,6 @@ package io.github.jframe.datasource.search.model;
 
 import io.github.jframe.datasource.search.SearchType;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -13,7 +12,6 @@ import java.util.List;
  * Describes a database column name and the type of search to be performed on this column.
  */
 @Data
-@EqualsAndHashCode
 public class SearchCriterium implements Serializable {
 
     @Serial

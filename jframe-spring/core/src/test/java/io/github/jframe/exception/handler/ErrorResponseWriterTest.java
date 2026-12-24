@@ -1,5 +1,6 @@
 package io.github.jframe.exception.handler;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.core.RateLimitExceededException;
 import io.github.jframe.exception.core.ValidationException;
@@ -13,16 +14,18 @@ import io.github.support.fixtures.TestApiError;
 
 import java.lang.reflect.Method;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -77,7 +80,7 @@ public class ErrorResponseWriterTest {
         ErrorResponseWriter.write(
             request,
             response,
-            new TestApiError("TOKEN_EXPIRED", "Token has expired", Response.Status.UNAUTHORIZED)
+            new TestApiError("TOKEN_EXPIRED", "Token has expired", ApiStatus.UNAUTHORIZED)
         );
 
         // Then: Problem Details body, content type and enriched extensions
@@ -106,7 +109,7 @@ public class ErrorResponseWriterTest {
         final MockHttpServletResponse response = new MockHttpServletResponse();
 
         // When: Writing an error
-        ErrorResponseWriter.write(request, response, new TestApiError("TOKEN_EXPIRED", "Token has expired", Response.Status.UNAUTHORIZED));
+        ErrorResponseWriter.write(request, response, new TestApiError("TOKEN_EXPIRED", "Token has expired", ApiStatus.UNAUTHORIZED));
 
         // Then: Optional members may be absent, body still conforms
         ProblemJson.assertRfc9457(response.getContentAsString(), 401);
@@ -124,7 +127,7 @@ public class ErrorResponseWriterTest {
         ErrorResponseWriter.write(
             request,
             response,
-            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT))
+            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT))
         );
 
         // Then: Problem Details from the exception, enriched
@@ -153,7 +156,7 @@ public class ErrorResponseWriterTest {
             request,
             response,
             new HttpException(
-                new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT),
+                new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT),
                 new IllegalStateException(secret)
             )
         );
@@ -184,6 +187,63 @@ public class ErrorResponseWriterTest {
         assertThat(body, hasEntry("limit", 100));
         assertThat(body, hasEntry("remaining", 0));
         assertThat(body, hasKey("resetDate"));
+    }
+
+    @ParameterizedTest(name = "application context={0}")
+    @ValueSource(
+        booleans = {
+            true,
+            false
+        }
+    )
+    @DisplayName("Should send rate-limit headers and members for an exception typed as HttpException")
+    public void shouldSendRateLimitHeadersAndMembers(final boolean withApplicationContext) throws Exception {
+        // Given: A rate limit resetting in one minute, and a response with outdated rate-limit headers
+        final OffsetDateTime resetDate = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(1);
+        final HttpException exception = new RateLimitExceededException(100, 3, resetDate);
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        List.of("X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After")
+            .forEach(name -> response.addHeader(name, "outdated"));
+
+        // When: Writing the exception
+        ErrorResponseWriter.write(aRequest(withApplicationContext), response, exception);
+
+        // Then: 429 with one current value per header
+        assertThat(response.getStatus(), is(429));
+        assertThat(response.getHeaders("X-RateLimit-Limit"), contains("100"));
+        assertThat(response.getHeaders("X-RateLimit-Remaining"), contains("3"));
+        assertThat(response.getHeaders("X-RateLimit-Reset"), contains(resetDate.toString()));
+        assertThat(response.getHeaders("Retry-After"), hasSize(1));
+        assertThat(Long.parseLong(response.getHeader("Retry-After")), is(both(greaterThan(30L)).and(lessThanOrEqualTo(60L))));
+
+        // And: The body carries the same limits
+        final Map<String, Object> body = ProblemJson.parse(response.getContentAsString());
+        assertThat(body, hasEntry("errorCode", "RATE_LIMIT_EXCEEDED"));
+        assertThat(body, hasEntry("limit", 100));
+        assertThat(body, hasEntry("remaining", 3));
+        assertThat(OffsetDateTime.parse((String) body.get("resetDate")).toInstant(), is(resetDate.toInstant()));
+    }
+
+    @ParameterizedTest(name = "application context={0}")
+    @ValueSource(
+        booleans = {
+            true,
+            false
+        }
+    )
+    @DisplayName("Should leave out the reset headers without a reset date")
+    public void shouldLeaveOutResetHeadersWithoutResetDate(final boolean withApplicationContext) throws Exception {
+        // Given: A rate limit without a reset date
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // When: Writing the exception
+        ErrorResponseWriter.write(aRequest(withApplicationContext), response, new RateLimitExceededException(100, 0, null));
+
+        // Then: Only the limit and remaining headers are sent
+        assertThat(response.getHeader("X-RateLimit-Limit"), is("100"));
+        assertThat(response.getHeader("X-RateLimit-Remaining"), is("0"));
+        assertThat(response.containsHeader("X-RateLimit-Reset"), is(false));
+        assertThat(response.containsHeader("Retry-After"), is(false));
     }
 
     @Test
@@ -219,7 +279,7 @@ public class ErrorResponseWriterTest {
         ErrorResponseWriter.write(
             request,
             response,
-            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT))
+            new HttpException(new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT))
         );
 
         // Then: Same content type as the ApiError overload would use
@@ -238,7 +298,7 @@ public class ErrorResponseWriterTest {
             request,
             response,
             new HttpException(
-                new TestApiError("ORDER_CLOSED", "Order is already closed", Response.Status.CONFLICT),
+                new TestApiError("ORDER_CLOSED", "Order is already closed", ApiStatus.CONFLICT),
                 new IllegalStateException("password=hunter2")
             )
         );
@@ -263,5 +323,11 @@ public class ErrorResponseWriterTest {
 
         // Then: Not deprecated
         assertThat(deprecated, is(nullValue()));
+    }
+
+    private MockHttpServletRequest aRequest(final boolean withApplicationContext) {
+        return withApplicationContext
+            ? new MockHttpServletRequest(webApplicationContext.getServletContext(), "GET", "/api/orders")
+            : new MockHttpServletRequest("GET", "/api/orders");
     }
 }

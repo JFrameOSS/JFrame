@@ -25,7 +25,10 @@ public enum SearchType {
     MULTI_COLUMN_FUZZY("For use by multiple like-operators on multiple columns, which are combined depending on operator"),
     MULTI_NUMERIC("For use by an in-operator on a set of numeric values"),
     NUMERIC_RANGE("For use by range operators (>= and <=) on a numeric value"),
-    NULL_CHECK("For use by an is-null / is-not-null operator on any column");
+    NULL_CHECK("For use by an is-null / is-not-null operator on any column"),
+    UUID("For use by an equal-operator on a UUID value"),
+    DECIMAL("For use by an equal-operator on a decimal value"),
+    CUSTOM("For use by a field registered with its own filter");
 
     private final String description;
 

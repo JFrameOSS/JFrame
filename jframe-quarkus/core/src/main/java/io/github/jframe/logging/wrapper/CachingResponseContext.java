@@ -161,10 +161,10 @@ public final class CachingResponseContext implements ContainerResponseContext {
         return delegate.getHeaderString(name);
     }
 
-    @Override
+    /** Same contract as the JAX-RS 4.0 method, which JAX-RS 3.1 lacks. */
     public boolean containsHeaderString(final String name, final String valueSeparatorRegex,
         final Predicate<String> valuePredicate) {
-        return delegate.containsHeaderString(name, valueSeparatorRegex, valuePredicate);
+        return HeaderValueMatcher.anyMatch(delegate.getHeaderString(name), valueSeparatorRegex, valuePredicate);
     }
 
     @Override

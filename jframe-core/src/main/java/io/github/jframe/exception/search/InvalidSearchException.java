@@ -7,6 +7,8 @@ import lombok.Getter;
 import java.io.Serial;
 import java.util.List;
 
+import org.apache.commons.lang3.StringUtils;
+
 import static java.util.Objects.requireNonNullElse;
 
 /**
@@ -42,7 +44,7 @@ public class InvalidSearchException extends HttpException {
     public InvalidSearchException(final String rejectedField, final String rejectedValue, final List<String> searchableFields) {
         super(JFrameErrorCode.INVALID_SEARCH);
         this.rejectedField = rejectedField;
-        this.rejectedValue = truncate(rejectedValue);
+        this.rejectedValue = StringUtils.left(rejectedValue, MAX_REJECTED_VALUE_LENGTH);
         this.searchableFields = List.copyOf(requireNonNullElse(searchableFields, List.of()));
     }
 
@@ -60,14 +62,7 @@ public class InvalidSearchException extends HttpException {
                                   final Throwable cause) {
         super(JFrameErrorCode.INVALID_SEARCH, cause);
         this.rejectedField = rejectedField;
-        this.rejectedValue = truncate(rejectedValue);
+        this.rejectedValue = StringUtils.left(rejectedValue, MAX_REJECTED_VALUE_LENGTH);
         this.searchableFields = List.copyOf(requireNonNullElse(searchableFields, List.of()));
-    }
-
-    private static String truncate(final String value) {
-        if (value == null || value.length() <= MAX_REJECTED_VALUE_LENGTH) {
-            return value;
-        }
-        return value.substring(0, MAX_REJECTED_VALUE_LENGTH);
     }
 }

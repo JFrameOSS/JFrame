@@ -2,8 +2,6 @@ package io.github.jframe.exception;
 
 import io.github.support.UnitTest;
 
-import jakarta.ws.rs.core.Response;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -33,7 +31,7 @@ class JFrameErrorCodeTest extends UnitTest {
     @DisplayName("Should define status-derived codes with HTTP reason phrase as reason")
     void shouldDefineStatusDerivedCodeWithReasonPhrase(final String name, final int status) {
         // Given: The HTTP status jFrame maps framework/security errors to
-        final Response.Status httpStatus = Response.Status.fromStatusCode(status);
+        final ApiStatus httpStatus = ApiStatus.fromStatusCode(status).orElseThrow();
 
         // When: Looking up the constant by name
         final JFrameErrorCode code = JFrameErrorCode.valueOf(name);

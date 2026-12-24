@@ -1,10 +1,9 @@
 package io.github.jframe.exception.page;
 
+import io.github.jframe.exception.ApiStatus;
 import io.github.jframe.exception.HttpException;
 import io.github.jframe.exception.JFrameErrorCode;
 import io.github.support.UnitTest;
-
-import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,7 +36,7 @@ class InvalidPageExceptionTest extends UnitTest {
         // Then: It maps to INVALID_PAGE / 400
         assertThat(exception, is(instanceOf(HttpException.class)));
         assertThat(exception.getErrorCode(), is(equalTo("INVALID_PAGE")));
-        assertThat(exception.getHttpStatus(), is(equalTo(Response.Status.BAD_REQUEST)));
+        assertThat(exception.getHttpStatus(), is(equalTo(ApiStatus.BAD_REQUEST)));
     }
 
     @Test
@@ -46,6 +45,6 @@ class InvalidPageExceptionTest extends UnitTest {
         // Given / When / Then: The enum constant carries code, reason and status
         assertThat(JFrameErrorCode.INVALID_PAGE.getErrorCode(), is(equalTo("INVALID_PAGE")));
         assertThat(JFrameErrorCode.INVALID_PAGE.getReason(), is(equalTo("Invalid page number or size")));
-        assertThat(JFrameErrorCode.INVALID_PAGE.getHttpStatus(), is(equalTo(Response.Status.BAD_REQUEST)));
+        assertThat(JFrameErrorCode.INVALID_PAGE.getHttpStatus(), is(equalTo(ApiStatus.BAD_REQUEST)));
     }
 }
