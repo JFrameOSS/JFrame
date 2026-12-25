@@ -44,7 +44,7 @@ quarkus = "3.40.2.1"
 smallrye-config = "3.17.2"
 smallrye-openapi = "4.3.5"
 microprofile-openapi = "4.1.1"
-resteasy = "6.2.19.Final"
+resteasy = "6.2.21.Final"
 # Security floor for quarkus-opentelemetry transitive gRPC deps (quarkus-grpc-common).
 guava = "33.8.0-jre"
 protobuf = "4.37.1"
